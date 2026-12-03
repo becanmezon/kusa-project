@@ -25,11 +25,11 @@ export function CatchPage() {
   const [playerName] = useState(() => getSavedName())
   // プレイ中のマウスの速さ（画面に閉じ込めている間だけ使う）。ブラウザに覚えておく
   const [sens, setSens] = useState(() => {
-    try { const v = Number(localStorage.getItem('catch-mouse-speed2')); return v >= 0.5 && v <= 5 ? v : 4.5 } catch { return 4.5 }
+    try { const v = Number(localStorage.getItem('catch-mouse-speed2')); return v >= 0.5 && v <= 10 ? v : 4.5 } catch { return 4.5 }
   })
   const sensRef = useRef(sens)
   const changeSens = (d: number) => {
-    const v = Math.round(Math.max(0.5, Math.min(5, sens + d)) * 10) / 10
+    const v = Math.round(Math.max(0.5, Math.min(10, sens + d)) * 10) / 10
     setSens(v); sensRef.current = v
     try { localStorage.setItem('catch-mouse-speed2', String(v)) } catch { /* 保存できなくても遊べる */ }
   }
@@ -193,7 +193,7 @@ export function CatchPage() {
             <div className="hidden lg:flex items-center gap-1 text-xs font-bold text-soil-600 whitespace-nowrap" title="プレイ中のマウスの速さ">
               マウス速さ
               <button onClick={() => changeSens(-0.5)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="遅く">−</button>
-              <span className="w-7 text-center tabular-nums">{sens.toFixed(1)}</span>
+              <span className="w-8 text-center tabular-nums">{sens.toFixed(1)}</span>
               <button onClick={() => changeSens(0.5)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="速く">＋</button>
             </div>
             {s && (s.phase === 'playing' || s.phase === 'paused') && (
