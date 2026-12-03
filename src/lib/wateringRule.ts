@@ -11,6 +11,9 @@ export type Slot = 'morning' | 'evening'
  * 朝・夜の2枠制だった期間（2026-10-17 〜 2026-11-16）。
  * 2026-11-17 からは朝のみ（1日1回）に戻した。期限なし。
  */
+/** 水やり記録の始まりの日。履歴はこの日より前を出さない */
+export const HISTORY_START_DATE = '2026-06-23'
+
 export const DUAL_SLOT_START_DATE = '2026-10-17'
 export const DUAL_SLOT_END_DATE = '2026-11-16'
 

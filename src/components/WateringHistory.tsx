@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { DoneMark, MissMark, TodoMark, RainCloudIcon } from './illust/Illust'
 import { SlotChip } from './SlotChip'
 import { today } from '../lib/utils'
-import { isDualSlotDate } from '../lib/wateringRule'
+import { isDualSlotDate, HISTORY_START_DATE } from '../lib/wateringRule'
 import type { Watering, Shift } from '../types'
 import type { HistoryEntry } from '../lib/db'
 
@@ -118,7 +118,7 @@ interface Props {
 
 export function WateringHistory({ history, shifts, pastDays, hasMore, loadingMore, onLoadMore, fill = false }: Props) {
   const todayStr    = today()
-  const dates       = buildTimeline(todayStr, pastDays)
+  const dates       = buildTimeline(todayStr, pastDays).filter(d => d >= HISTORY_START_DATE)
   const todayRef    = useRef<HTMLLIElement>(null)
   const sentinelRef = useRef<HTMLLIElement>(null)
 

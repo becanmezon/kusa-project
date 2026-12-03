@@ -2,7 +2,7 @@
 import { useRef, useEffect } from 'react'
 import { CheckCircle, XCircle, CloudRain, Loader2 } from 'lucide-react'
 import { formatDate, today } from '../lib/utils'
-import { isDualSlotDate } from '../lib/wateringRule'
+import { isDualSlotDate, HISTORY_START_DATE } from '../lib/wateringRule'
 import type { Watering, Shift } from '../types'
 import type { HistoryEntry } from '../lib/db'
 
@@ -77,7 +77,7 @@ interface Props {
 
 export function WateringHistory({ history, shifts, pastDays, hasMore, loadingMore, onLoadMore }: Props) {
   const todayStr    = today()
-  const dates       = buildTimeline(todayStr, pastDays)
+  const dates       = buildTimeline(todayStr, pastDays).filter(d => d >= HISTORY_START_DATE)
   const todayRef    = useRef<HTMLLIElement>(null)
   const sentinelRef = useRef<HTMLLIElement>(null)
 

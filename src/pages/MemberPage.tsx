@@ -1,3 +1,4 @@
+import { HISTORY_START_DATE } from '../lib/wateringRule'
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { LogoSprout, WateringCanIcon } from '../components/illust/Illust'
@@ -42,7 +43,8 @@ type Tab = 'whisper' | 'today' | 'history'
 
 const HISTORY_INITIAL_PAST_DAYS = 14
 const HISTORY_LOAD_CHUNK_DAYS   = 30
-const HISTORY_MAX_PAST_DAYS     = 180 // 半年ほど遡れれば6月開始の記録も十分カバーできる
+// 記録の始まり（6/23）まで遡れればよい
+const HISTORY_MAX_PAST_DAYS     = Math.max(0, Math.round((Date.now() - new Date(HISTORY_START_DATE + 'T00:00:00+09:00').getTime()) / 86400000))
 
 // 隠しコマンド: 履歴タブを2秒以内に5回連続タップすると展示モード(/display)へ
 const DISPLAY_MODE_TAP_COUNT    = 5
