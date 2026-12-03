@@ -225,6 +225,11 @@ export class CatchGame {
   // ---- 入力 ----
   /** マウス位置（canvas 内の論理座標）にカゴを寄せる */
   pointTo(x: number) { this.targetX = x }
+  /** マウスを画面に閉じ込めている間は、動いた量だけかごの目標を動かす */
+  pointBy(dx: number) {
+    const base = this.targetX ?? this.basketX
+    this.targetX = Math.max(BASKET_W / 2, Math.min(W - BASKET_W / 2, base + dx))
+  }
   keyDown(k: string) { this.keys.add(k); this.targetX = null }
   keyUp(k: string) { this.keys.delete(k) }
 

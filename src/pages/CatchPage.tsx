@@ -38,6 +38,15 @@ export function CatchPage() {
     setSnap(next)
     const was = prevPhase.current
     prevPhase.current = next.phase
+    // 自分でプレイしている間だけ、マウスをゲーム画面に閉じ込めてカーソルを消す
+    const wrap = wrapRef.current
+    if (next.phase === 'playing' && !next.demo) {
+      if (wrap && document.pointerLockElement !== wrap) {
+        try { Promise.resolve(wrap.requestPointerLock()).catch(() => {}) } catch { /* 使えないブラウザはそのまま */ }
+      }
+    } else if (document.pointerLockElement) {
+      document.exitPointerLock()
+    }
     if (next.phase === 'playing' && was !== 'paused') setSubmit('idle')
     if (next.phase !== 'over' || was === 'over') return
     if (next.demo) return // デモプレイの点数はランキングに入れない
@@ -73,13 +82,19 @@ export function CatchPage() {
         else game.togglePause()
         return
       }
-      if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { game.togglePause(); return }
+      if (e.key === 'Escape') { game.pause(); return } // Esc は止めるだけ（閉じ込め解除と重なっても再開しない）
+      if (e.key === 'p' || e.key === 'P') { game.togglePause(); return }
       game.keyDown(e.key)
     }
     const onKeyUp = (e: KeyboardEvent) => game.keyUp(e.key)
     const onVisibility = () => { if (document.hidden) game.pause() }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
+    // Esc などで閉じ込めが外れたら一時停止にする（カーソルが戻る）
+    const onLockChange = () => {
+      if (!document.pointerLockElement && game.phase === 'playing' && !game.snapshot().demo) game.pause()
+    }
+    document.addEventListener('pointerlockchange', onLockChange)
     const onBlur = () => game.pause()
     window.addEventListener('blur', onBlur)
     document.addEventListener('visibilitychange', onVisibility)
@@ -90,11 +105,17 @@ export function CatchPage() {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
       document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('pointerlockchange', onLockChange)
+      if (document.pointerLockElement) document.exitPointerLock()
     }
   }, [])
 
   const onPointerMove = (e: React.PointerEvent) => {
     const rect = canvasRef.current!.getBoundingClientRect()
+    if (document.pointerLockElement === wrapRef.current) {
+      gameRef.current?.pointBy((e.movementX / rect.width) * W)
+      return
+    }
     gameRef.current?.pointTo(((e.clientX - rect.left) / rect.width) * W)
   }
 
