@@ -94,6 +94,7 @@ interface FloatText {
   y: number
   life: number
   color: string
+  sub?: string
 }
 
 interface Particle {
@@ -433,7 +434,7 @@ export class CatchGame {
       const gained = points * mul
       this.score += gained
       const color = kind === 'gold' ? '#d4a017' : '#4f7a2e'
-      this.addFloat(`+${gained}${mul > 1 ? ` ×${mul}` : ''}`, it.x, BASKET_Y - 50, color)
+      this.addFloat(`+${gained}`, it.x, BASKET_Y - 50, color, 0.8, mul > 1 ? `コンボ${mul}倍` : undefined)
       this.burst(it.x, BASKET_Y - 20, kind === 'gold' ? '#f5c518' : '#8bc34a', kind === 'gold' ? 22 : 8)
       if (this.combo > 0 && this.combo % 5 === 0 && mul <= 5) {
         this.addFloat(`${this.combo}コンボ！`, W / 2, H / 2 - 40, '#c96a3f', 1.2)
@@ -457,8 +458,8 @@ export class CatchGame {
     this.emit()
   }
 
-  private addFloat(text: string, x: number, y: number, color: string, life = 0.8) {
-    this.floats.push({ text, x, y, life, color })
+  private addFloat(text: string, x: number, y: number, color: string, life = 0.8, sub?: string) {
+    this.floats.push({ text, x, y, life, color, sub })
   }
 
   private burst(x: number, y: number, color: string, n: number) {
@@ -539,6 +540,20 @@ export class CatchGame {
       ctx.strokeText(f.text, f.x, f.y)
       ctx.fillStyle = f.color
       ctx.fillText(f.text, f.x, f.y)
+      if (f.sub) {
+        // 倍率は点数の下に小さく、別の札として出す（「+50」と「5倍」を見分けやすく）
+        ctx.save()
+        ctx.font = 'bold 14px -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif'
+        const tw = ctx.measureText(f.sub).width
+        const bw = tw + 14, bh = 20, by = f.y + 22
+        ctx.fillStyle = '#c96a3f'
+        ctx.beginPath()
+        ctx.roundRect(f.x - bw / 2, by - bh / 2, bw, bh, 10)
+        ctx.fill()
+        ctx.fillStyle = '#fff'
+        ctx.fillText(f.sub, f.x, by + 1)
+        ctx.restore()
+      }
     }
     ctx.globalAlpha = 1
 
