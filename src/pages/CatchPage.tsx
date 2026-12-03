@@ -23,6 +23,16 @@ export function CatchPage() {
   const [submit, setSubmit] = useState<SubmitState>('idle')
   // 草プロジェクトで選んでいる名前でランキングに載せる
   const [playerName] = useState(() => getSavedName())
+  // プレイ中のマウスの速さ（画面に閉じ込めている間だけ使う）。ブラウザに覚えておく
+  const [sens, setSens] = useState(() => {
+    try { const v = Number(localStorage.getItem('catch-mouse-speed')); return v >= 0.5 && v <= 5 ? v : 2.5 } catch { return 2.5 }
+  })
+  const sensRef = useRef(sens)
+  const changeSens = (d: number) => {
+    const v = Math.round(Math.max(0.5, Math.min(5, sens + d)) * 10) / 10
+    setSens(v); sensRef.current = v
+    try { localStorage.setItem('catch-mouse-speed', String(v)) } catch { /* 保存できなくても遊べる */ }
+  }
 
   const loadRanking = () => {
     fetchCatchRanking(10)
@@ -95,6 +105,13 @@ export function CatchPage() {
       if (!document.pointerLockElement && game.phase === 'playing' && !game.snapshot().demo) game.pause()
     }
     document.addEventListener('pointerlockchange', onLockChange)
+    // 閉じ込め中は document の mousemove で動いた量をすべて拾う（取りこぼしを防ぐ）
+    const onLockedMove = (e: MouseEvent) => {
+      if (document.pointerLockElement !== wrapRef.current) return
+      const rect = canvas.getBoundingClientRect()
+      game.pointBy((e.movementX / rect.width) * W * sensRef.current)
+    }
+    document.addEventListener('mousemove', onLockedMove)
     const onBlur = () => game.pause()
     window.addEventListener('blur', onBlur)
     document.addEventListener('visibilitychange', onVisibility)
@@ -106,16 +123,14 @@ export function CatchPage() {
       window.removeEventListener('blur', onBlur)
       document.removeEventListener('visibilitychange', onVisibility)
       document.removeEventListener('pointerlockchange', onLockChange)
+      document.removeEventListener('mousemove', onLockedMove)
       if (document.pointerLockElement) document.exitPointerLock()
     }
   }, [])
 
   const onPointerMove = (e: React.PointerEvent) => {
     const rect = canvasRef.current!.getBoundingClientRect()
-    if (document.pointerLockElement === wrapRef.current) {
-      gameRef.current?.pointBy((e.movementX / rect.width) * W)
-      return
-    }
+    if (document.pointerLockElement === wrapRef.current) return // 閉じ込め中は別の受け口で処理
     gameRef.current?.pointTo(((e.clientX - rect.left) / rect.width) * W)
   }
 
@@ -174,6 +189,12 @@ export function CatchPage() {
                 />
               </div>
               <span className="tabular-nums font-bold w-10 text-right">{Math.ceil(s?.timeLeft ?? GAME_SECONDS)}秒</span>
+            </div>
+            <div className="hidden lg:flex items-center gap-1 text-xs font-bold text-soil-600 whitespace-nowrap" title="プレイ中のマウスの速さ">
+              マウス速さ
+              <button onClick={() => changeSens(-0.5)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="遅く">−</button>
+              <span className="w-7 text-center tabular-nums">{sens.toFixed(1)}</span>
+              <button onClick={() => changeSens(0.5)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="速く">＋</button>
             </div>
             {s && (s.phase === 'playing' || s.phase === 'paused') && (
               <button
