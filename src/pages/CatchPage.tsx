@@ -25,13 +25,13 @@ export function CatchPage() {
   const [playerName] = useState(() => getSavedName())
   // プレイ中のマウスの速さ（画面に閉じ込めている間だけ使う）。ブラウザに覚えておく
   const [sens, setSens] = useState(() => {
-    try { const v = Number(localStorage.getItem('catch-mouse-speed')); return v >= 0.5 && v <= 5 ? v : 2.5 } catch { return 2.5 }
+    try { const v = Number(localStorage.getItem('catch-mouse-speed2')); return v >= 0.5 && v <= 5 ? v : 4.5 } catch { return 4.5 }
   })
   const sensRef = useRef(sens)
   const changeSens = (d: number) => {
     const v = Math.round(Math.max(0.5, Math.min(5, sens + d)) * 10) / 10
     setSens(v); sensRef.current = v
-    try { localStorage.setItem('catch-mouse-speed', String(v)) } catch { /* 保存できなくても遊べる */ }
+    try { localStorage.setItem('catch-mouse-speed2', String(v)) } catch { /* 保存できなくても遊べる */ }
   }
 
   const loadRanking = () => {
