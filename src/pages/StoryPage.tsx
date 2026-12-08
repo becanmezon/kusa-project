@@ -40,6 +40,7 @@ interface Stats {
   rainMonth: { label: string; n: number } | null
   topPost: { body: string; by: string; n: number } | null
   topScore: { name: string; score: number } | null
+  topWaterer: { names: string[]; n: number } | null
 }
 
 // ─── 色（深さで空の色を変える） ───────────────────────────
@@ -220,7 +221,7 @@ export function StoryPage() {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [stats, setStats] = useState<Stats>(() => ({
     days: Math.max(1, Math.round((Date.parse(today()) - Date.parse(HISTORY_START_DATE)) / 86400000) + 1),
-    watered: null, rain: null, members: null, posts: null, reactions: null, rate: null, plays: null, players: null, bestMonth: null, rainMonth: null, topPost: null, topScore: null,
+    watered: null, rain: null, members: null, posts: null, reactions: null, rate: null, plays: null, players: null, bestMonth: null, rainMonth: null, topPost: null, topScore: null, topWaterer: null,
   }))
   const cur = useRef(0)
   const [params] = useSearchParams()
@@ -271,7 +272,12 @@ export function StoryPage() {
         const best = [...m.entries()].sort((a, b) => b[1] - a[1])[0]
         return best ? { label: `${Number(best[0].slice(5))}月`, n: best[1] } : null
       }
+      // いちばん水やりした人（同じ回数なら全員）
+      const per = new Map<string, number>()
+      w.filter((x) => x.status === 'watered' && x.by_name?.trim()).forEach((x) => per.set(x.by_name.trim(), (per.get(x.by_name.trim()) ?? 0) + 1))
+      const maxN = Math.max(0, ...per.values())
       set({
+        topWaterer: maxN > 0 ? { names: [...per].filter(([, n]) => n === maxN).map(([k]) => k), n: maxN } : null,
         bestMonth: top('watered'),
         rainMonth: top('rain'),
         watered: w.filter((x) => x.status === 'watered').length,
@@ -474,6 +480,15 @@ export function StoryPage() {
                 <div className="mb-2 flex flex-wrap gap-x-2"><div><Label>はじめてから</Label><Big unit="日">{countUp(s.days, cu(0.11))}</Big></div><div><Label>水やりした回数</Label><Big unit="回">{countUp(s.watered, cu(0.11))}</Big></div></div>
                 {s.members !== null && <>{s.members}人で担当を回してきました。</>}
                 {s.bestMonth && <>いちばん水やりした月は<b className="text-ink">{s.bestMonth.label}（{s.bestMonth.n}回）</b>。</>}
+                {s.topWaterer && (
+                  <div className="mt-2 bg-white/70 border-2 border-ink/20 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs lg:text-sm text-terra-600 font-black">いちばん水やりした人</div>
+                      <div className="text-ink text-lg lg:text-2xl font-black">{s.topWaterer.names.map((n) => `${n}さん`).join('・')}</div>
+                    </div>
+                    <div className="shrink-0"><Big unit="回">{countUp(s.topWaterer.n, cu(0.11))}</Big></div>
+                  </div>
+                )}
               </Chapter>
             </div>
             <div className="[grid-area:1/1]">
