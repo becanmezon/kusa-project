@@ -36,6 +36,7 @@ import {
   fetchPosts, insertPost, updatePostBody, deletePost, uploadPostImage,
   fetchReactions, addReaction, removeReaction,
   fetchReplies, insertReply, deleteReply,
+  hasSeenStory, STORY_FROM_DATE,
 } from '../lib/db'
 import type { Watering, Shift, Post, Reaction, Reply } from '../types'
 
@@ -184,6 +185,16 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
   }, [todayStr])
 
   useEffect(() => { if (userName) loadAll() }, [userName, loadAll])
+
+  // 12/9からは、名前を選んでいる人に「草プロのものがたり」を1回だけ見せる
+  useEffect(() => {
+    if (!userName || isTestMode() || today() < STORY_FROM_DATE) return
+    let cancelled = false
+    hasSeenStory(userName)
+      .then((seen) => { if (!seen && !cancelled) navigate('/story?first=1') })
+      .catch(() => { /* 確かめられないときは出さない */ })
+    return () => { cancelled = true }
+  }, [userName, navigate])
 
   // ── 更新ボタン: スプシのシフトを反映 → 画面のデータを取り直す ──
   const [refreshing, setRefreshing] = useState(false)
@@ -643,6 +654,13 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
               月のまとめを見る
             </span>
             <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">達成率・ランキング・人気の投稿 </span>›</span>
+          </Link>
+          <Link
+            to="/story"
+            className="soft-card mb-4 flex items-center justify-between px-4 lg:px-6 py-3 hover:bg-sky/40"
+          >
+            <span className="font-black whitespace-nowrap">草プロのものがたりを見る</span>
+            <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">じょうろの1滴でふりかえる </span>›</span>
           </Link>
           <WateringHistory
             history={buildWateringHistory(viewWaterings, historyPastDays + 1)}

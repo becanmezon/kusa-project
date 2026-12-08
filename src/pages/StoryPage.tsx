@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import { INK, C } from '../components/illust/palette'
 import { spriteUrl } from '../lib/catchSprites'
-import { fetchWaterings, fetchShifts, fetchPosts, fetchReactions, fetchCatchScoresBetween } from '../lib/db'
+import { fetchWaterings, fetchShifts, fetchPosts, fetchReactions, fetchCatchScoresBetween, markStorySeen } from '../lib/db'
 import { HISTORY_START_DATE, getSlotsForDate } from '../lib/wateringRule'
-import { today } from '../lib/utils'
+import { today, getSavedName } from '../lib/utils'
 
 // ─── 草プロのものがたり（試作） ─────────────────────────────
 // スクロールに合わせて、じょうろから落ちた1滴を追いかける。
@@ -214,6 +214,14 @@ export function StoryPage() {
     watered: null, rain: null, members: null, posts: null, reactions: null, rate: null, plays: null,
   }))
   const cur = useRef(0)
+  const [params] = useSearchParams()
+  const first = params.get('first') === '1'
+
+  // 自動で出したときは、開いた時点で「見た」と記録する（途中で閉じても次は出さない）
+  useEffect(() => {
+    const name = getSavedName()
+    if (first && name) markStorySeen(name).catch(console.error)
+  }, [first])
 
   useEffect(() => {
     document.title = '草プロのものがたり | 草プロジェクト'
@@ -408,9 +416,15 @@ export function StoryPage() {
           <Link to="/" className="pointer-events-auto flex items-center gap-1.5 text-sm font-bold bg-white border-2 border-ink rounded-full px-3 py-1">
             <ArrowLeft size={18} /> 戻る
           </Link>
-          <div className="text-xs font-black bg-white/80 border-2 border-ink rounded-full px-3 py-1 tabular-nums">
-            {Math.round(p * 100)}%
-          </div>
+          {first ? (
+            <Link to="/" className="pointer-events-auto text-sm font-bold bg-white border-2 border-ink rounded-full px-4 py-1">
+              スキップ ›
+            </Link>
+          ) : (
+            <div className="text-xs font-black bg-white/80 border-2 border-ink rounded-full px-3 py-1 tabular-nums">
+              {Math.round(p * 100)}%
+            </div>
+          )}
         </header>
 
         {/* 文字（スマホは下、PCは左） */}

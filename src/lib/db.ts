@@ -1,5 +1,6 @@
 import { getSupabase } from './supabase'
 import { restSelect, restUpsert, restDelete, restInsert, publicStorageUrl } from './rest'
+import { RestError } from './rest'
 import { resizeImage, today } from './utils'
 import type { Watering, Shift, Vegetable, Post, Reaction, Reply } from '../types'
 
@@ -297,4 +298,28 @@ export function fetchCatchScoresBetween(fromDate: string, toDate: string): Promi
     ['created_at', `lte.${toDate}T23:59:59.999+09:00`],
     ['order', 'score.desc,created_at.asc'],
   ])
+}
+
+// ─── 草プロのものがたり（1人1回だけ自動で見せる） ─────────────
+// story_views に「見た人の名前」を1行ずつ残す。
+
+export const STORY_FROM_DATE = '2026-12-09'
+const storyCacheKey = (name: string) => `kusa_story_seen:${name}`
+
+/** この人はもう見たか（このブラウザで見たと分かっていれば問い合わせない） */
+export async function hasSeenStory(name: string): Promise<boolean> {
+  try { if (localStorage.getItem(storyCacheKey(name))) return true } catch { /* 読めなくても問い合わせる */ }
+  const rows = await restSelect<{ name: string }>('story_views', [['name', `eq.${name}`], ['limit', '1']])
+  if (rows.length > 0) { try { localStorage.setItem(storyCacheKey(name), '1') } catch { /* 無視 */ } }
+  return rows.length > 0
+}
+
+/** 見たことを記録する（すでに記録があればそのまま） */
+export async function markStorySeen(name: string): Promise<void> {
+  try { localStorage.setItem(storyCacheKey(name), '1') } catch { /* 無視 */ }
+  try {
+    await restInsert('story_views', { name })
+  } catch (e) {
+    if (!(e instanceof RestError && e.status === 409)) throw e
+  }
 }
