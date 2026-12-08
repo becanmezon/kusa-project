@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import { INK, C } from '../components/illust/palette'
+import { Medal } from '../components/illust/Illust'
 import { spriteUrl } from '../lib/catchSprites'
 import { fetchWaterings, fetchShifts, fetchPosts, fetchReactions, fetchCatchScoresBetween, markStorySeen } from '../lib/db'
 import { HISTORY_START_DATE, getSlotsForDate } from '../lib/wateringRule'
@@ -43,7 +44,7 @@ interface Stats {
   rainMonth: { label: string; n: number } | null
   topPost: { body: string; by: string; n: number } | null
   topScore: { name: string; score: number } | null
-  topWaterer: { names: string[]; n: number } | null
+  topWaterers: { rank: number; name: string; n: number }[] | null
 }
 
 // ─── 色（深さで空の色を変える） ───────────────────────────
@@ -224,7 +225,7 @@ export function StoryPage() {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [stats, setStats] = useState<Stats>(() => ({
     days: Math.max(1, Math.round((Date.parse(today()) - Date.parse(HISTORY_START_DATE)) / 86400000) + 1),
-    watered: null, rain: null, members: null, posts: null, reactions: null, rate: null, plays: null, players: null, bestMonth: null, rainMonth: null, topPost: null, topScore: null, topWaterer: null,
+    watered: null, rain: null, members: null, posts: null, reactions: null, rate: null, plays: null, players: null, bestMonth: null, rainMonth: null, topPost: null, topScore: null, topWaterers: null,
   }))
   const cur = useRef(0)
   const [params] = useSearchParams()
@@ -280,9 +281,15 @@ export function StoryPage() {
       // 「礼・四角目」のように2人で記録した回は、それぞれ1回ずつ数える
       w.filter((x) => x.status === 'watered').forEach((x) => (x.by_name ?? '').split(/[・、,，]/).map((n) => n.trim())
         .filter((n) => n && !STAFF.has(n)).forEach((n) => per.set(n, (per.get(n) ?? 0) + 1)))
-      const maxN = Math.max(0, ...per.values())
+      // 3位までのランキング（同じ回数は同じ順位）
+      const sorted = [...per].sort((a, b) => b[1] - a[1])
+      const ranked: { rank: number; name: string; n: number }[] = []
+      sorted.forEach(([name, n], i) => {
+        const rank = i > 0 && sorted[i - 1][1] === n ? ranked[i - 1].rank : i + 1
+        ranked.push({ rank, name, n })
+      })
       set({
-        topWaterer: maxN > 0 ? { names: [...per].filter(([, n]) => n === maxN).map(([k]) => k), n: maxN } : null,
+        topWaterers: ranked.filter((r) => r.rank <= 3),
         bestMonth: top('watered'),
         rainMonth: top('rain'),
         watered: w.filter((x) => x.status === 'watered').length,
@@ -485,13 +492,17 @@ export function StoryPage() {
                 <div className="mb-2 flex flex-wrap gap-x-2"><div><Label>はじめてから</Label><Big unit="日">{countUp(s.days, cu(0.11))}</Big></div><div><Label>水やりした回数</Label><Big unit="回">{countUp(s.watered, cu(0.11))}</Big></div></div>
                 {s.members !== null && <>{s.members}人で担当を回してきました。</>}
                 {s.bestMonth && <>いちばん水やりした月は<b className="text-ink">{s.bestMonth.label}（{s.bestMonth.n}回）</b>。</>}
-                {s.topWaterer && (
-                  <div className="mt-2 bg-white/70 border-2 border-ink/20 rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-xs lg:text-sm text-terra-600 font-black">いちばん水やりした人</div>
-                      <div className="text-ink text-lg lg:text-2xl font-black">{s.topWaterer.names.map((n) => `${n}さん`).join('・')}</div>
-                    </div>
-                    <div className="shrink-0"><Big unit="回">{countUp(s.topWaterer.n, cu(0.11))}</Big></div>
+                {s.topWaterers && s.topWaterers.length > 0 && (
+                  <div className="mt-2 bg-white/70 border-2 border-ink/20 rounded-2xl px-3 py-2">
+                    <div className="text-xs lg:text-sm text-terra-600 font-black mb-1">水やりした回数ランキング</div>
+                    {s.topWaterers.map((r) => (
+                      <div key={r.name} className="flex items-center gap-2 py-0.5" style={{ opacity: clamp((seg(p, 0.12, 0.15) * 4) - (r.rank - 1)) }}>
+                        <Medal place={r.rank - 1} size={r.rank === 1 ? 30 : 24} />
+                        <span className={`text-ink font-black flex-1 ${r.rank === 1 ? 'text-lg lg:text-2xl' : 'text-base lg:text-xl'}`}>{r.name}さん</span>
+                        <span className={`font-black text-leaf-700 tabular-nums ${r.rank === 1 ? 'text-2xl lg:text-4xl' : 'text-xl lg:text-3xl'}`}>{r.n}</span>
+                        <span className="text-sm lg:text-base font-black">回</span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </Chapter>
