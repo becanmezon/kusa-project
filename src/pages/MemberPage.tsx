@@ -659,8 +659,8 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
             to="/story"
             className="soft-card mb-4 flex items-center justify-between px-4 lg:px-6 py-3 hover:bg-sky/40"
           >
-            <span className="font-black whitespace-nowrap">草プロのものがたりを見る</span>
-            <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">じょうろの1滴でふりかえる </span>›</span>
+            <span className="font-black whitespace-nowrap">2026年のふりかえりを見る</span>
+            <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">6月からの半年をまとめて </span>›</span>
           </Link>
           <WateringHistory
             history={buildWateringHistory(viewWaterings, historyPastDays + 1)}

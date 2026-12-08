@@ -35,6 +35,11 @@ interface Stats {
   reactions: number | null
   rate: number | null
   plays: number | null
+  players: number | null
+  bestMonth: { label: string; n: number } | null
+  rainMonth: { label: string; n: number } | null
+  topPost: { body: string; by: string; n: number } | null
+  topScore: { name: string; score: number } | null
 }
 
 // ─── 色（深さで空の色を変える） ───────────────────────────
@@ -168,6 +173,10 @@ function Ground({ y, w0, w1 }: { y: number; w0: number; w1: number }) {
 }
 
 // ─── 文字のカード ─────────────────────────────────────────
+/** カードが出てから数字が増えきるまで */
+const cuBase = { p: 0 }
+function cu(from: number) { return seg(cuBase.p, from + 0.01, from + 0.05) }
+
 function countUp(target: number | null, on: number) {
   if (target === null) return '—'
   return Math.round(target * smooth(clamp(on))).toLocaleString()
@@ -185,7 +194,7 @@ function Chapter({ p, from, to, num, title, children }: { p: number; from: numbe
       style={{ opacity: o, transform: `translateY(${(1 - fadeIn) * 30 - (1 - fadeOut) * 20}px)` }}
     >
       {num && <div className="text-xs lg:text-base font-black tracking-[0.2em] text-terra-600 mb-1 lg:mb-2 tabular-nums">{num}</div>}
-      <h2 className="text-2xl sm:text-3xl lg:text-[2.6rem] font-black leading-tight mb-2 lg:mb-4">{title}</h2>
+      <h2 className="text-2xl sm:text-3xl lg:text-[2.2rem] 2xl:text-[2.6rem] font-black leading-tight text-balance mb-2 lg:mb-4">{title}</h2>
       <div className="text-soil-600 font-bold leading-relaxed text-sm sm:text-base lg:text-lg 2xl:text-xl">{children}</div>
     </div>
   )
@@ -211,7 +220,7 @@ export function StoryPage() {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const [stats, setStats] = useState<Stats>(() => ({
     days: Math.max(1, Math.round((Date.parse(today()) - Date.parse(HISTORY_START_DATE)) / 86400000) + 1),
-    watered: null, rain: null, members: null, posts: null, reactions: null, rate: null, plays: null,
+    watered: null, rain: null, members: null, posts: null, reactions: null, rate: null, plays: null, players: null, bestMonth: null, rainMonth: null, topPost: null, topScore: null,
   }))
   const cur = useRef(0)
   const [params] = useSearchParams()
@@ -224,7 +233,7 @@ export function StoryPage() {
   }, [first])
 
   useEffect(() => {
-    document.title = '草プロのものがたり | 草プロジェクト'
+    document.title = '2026 ふりかえり | 草プロジェクト'
     let raf = 0
     const t0 = performance.now()
     const loop = (now: number) => {
@@ -255,7 +264,16 @@ export function StoryPage() {
         if (ds >= to) break
         for (const sl of getSlotsForDate(ds)) { slots++; if (done.has(`${ds}|${sl}`)) ok++ }
       }
+      // 月ごとに数えて、いちばん多かった月を出す
+      const top = (status: string) => {
+        const m = new Map<string, number>()
+        w.filter((x) => x.status === status).forEach((x) => m.set(x.date.slice(0, 7), (m.get(x.date.slice(0, 7)) ?? 0) + 1))
+        const best = [...m.entries()].sort((a, b) => b[1] - a[1])[0]
+        return best ? { label: `${Number(best[0].slice(5))}月`, n: best[1] } : null
+      }
       set({
+        bestMonth: top('watered'),
+        rainMonth: top('rain'),
         watered: w.filter((x) => x.status === 'watered').length,
         rain: w.filter((x) => x.status === 'rain').length,
         rate: slots ? Math.round((ok / slots) * 100) : null,
@@ -266,9 +284,22 @@ export function StoryPage() {
       s.forEach((x) => [...x.morning_names, ...x.evening_names].forEach((n) => n && names.add(n)))
       set({ members: names.size })
     }).catch(console.error)
-    fetchPosts().then((x) => set({ posts: x.length })).catch(console.error)
-    fetchReactions().then((x) => set({ reactions: x.length })).catch(console.error)
-    fetchCatchScoresBetween('2026-01-01', to).then((x) => set({ plays: x.length })).catch(console.error)
+    Promise.all([fetchPosts(), fetchReactions()]).then(([posts, reactions]) => {
+      const cnt = new Map<string, number>()
+      reactions.forEach((r) => cnt.set(r.post_id, (cnt.get(r.post_id) ?? 0) + 1))
+      const best = posts.filter((x) => x.body.trim()).sort((a, b) => (cnt.get(b.id) ?? 0) - (cnt.get(a.id) ?? 0))[0]
+      const body = best ? best.body.replace(/\s+/g, ' ').trim() : ''
+      set({
+        posts: posts.length,
+        reactions: reactions.length,
+        topPost: best && (cnt.get(best.id) ?? 0) > 0 ? { body: body.length > 48 ? body.slice(0, 48) + '…' : body, by: best.by_name, n: cnt.get(best.id)! } : null,
+      })
+    }).catch(console.error)
+    fetchCatchScoresBetween('2026-01-01', to).then((x) => set({
+      plays: x.length,
+      players: new Set(x.map((r) => r.name)).size,
+      topScore: x[0] ? { name: x[0].name, score: x[0].score } : null,
+    })).catch(console.error)
   }, [])
 
   // 画面の大きさ：横1000×縦700の範囲はいつも見えるようにして、余りは広げる
@@ -303,6 +334,7 @@ export function StoryPage() {
   const shake = landed && splash < 1 ? Math.sin(splash * 40) * 6 * (1 - splash) : 0
 
   const s = stats
+  cuBase.p = p
 
   return (
     <div className="bg-paper">
@@ -431,40 +463,54 @@ export function StoryPage() {
         <div className={`absolute pointer-events-none flex ${portrait ? 'inset-x-3 bottom-4 justify-center' : 'left-[5%] top-0 bottom-0 items-center w-[min(42%,44rem)]'}`}>
           <div className="grid w-full">
             <div className="[grid-area:1/1]">
-              <Chapter p={p} from={-0.2} to={0.08} title="草プロのものがたり">
-                じょうろから落ちる1滴を追いかけて、
-                6月から続く畑の記録をたどります。
+              <Chapter p={p} from={-0.2} to={0.08} num="2026 ふりかえり" title="今年の草プロ、ふりかえり">
+                6月23日に始まった草プロジェクト。
+                この半年を、じょうろから落ちる1滴といっしょにふりかえります。
                 <div className="mt-3 flex items-center gap-1 text-terra-600"><ChevronDown size={18} className="animate-bounce" />スクロールして水をあげよう</div>
               </Chapter>
             </div>
             <div className="[grid-area:1/1]">
-              <Chapter p={p} from={0.12} to={0.27} num="01 / 04" title="毎日の水やり">
-                <div className="mb-2 flex flex-wrap gap-x-2"><div><Label>はじめてから</Label><Big unit="日">{countUp(s.days, seg(p, 0.13, 0.2) * 2)}</Big></div><div><Label>水やりした回数</Label><Big unit="回">{countUp(s.watered, seg(p, 0.13, 0.2) * 2)}</Big></div></div>
-                6月23日から、毎日だれかがじょうろを持って畑へ。{s.members !== null && <>{s.members}人で担当を回しています。</>}
+              <Chapter p={p} from={0.11} to={0.22} num="01 / 05" title="はじまりから、きょうまで">
+                <div className="mb-2 flex flex-wrap gap-x-2"><div><Label>はじめてから</Label><Big unit="日">{countUp(s.days, cu(0.11))}</Big></div><div><Label>水やりした回数</Label><Big unit="回">{countUp(s.watered, cu(0.11))}</Big></div></div>
+                {s.members !== null && <>{s.members}人で担当を回してきました。</>}
+                {s.bestMonth && <>いちばん水やりした月は<b className="text-ink">{s.bestMonth.label}（{s.bestMonth.n}回）</b>。</>}
               </Chapter>
             </div>
             <div className="[grid-area:1/1]">
-              <Chapter p={p} from={0.29} to={0.44} num="02 / 04" title="雨の日はおやすみ">
-                <div className="mb-2"><Label>雨でおやすみした回数</Label><Big unit="回">{countUp(s.rain, seg(p, 0.3, 0.37) * 2)}</Big></div>
-                雨が降った日は、水やりは空におまかせ。「雨」と記録しておやすみします。
+              <Chapter p={p} from={0.23} to={0.34} num="02 / 05" title="雨の日はおやすみ">
+                <div className="mb-2"><Label>雨でおやすみした回数</Label><Big unit="回">{countUp(s.rain, cu(0.23))}</Big></div>
+                雨の日は、水やりは空におまかせ。
+                {s.rainMonth && <>いちばん雨が多かったのは<b className="text-ink">{s.rainMonth.label}（{s.rainMonth.n}回）</b>でした。</>}
               </Chapter>
             </div>
             <div className="[grid-area:1/1]">
-              <Chapter p={p} from={0.46} to={0.6} num="03 / 04" title="みんなで残す記録">
-                <div className="mb-2 flex flex-wrap gap-x-2"><div><Label>Wの投稿</Label><Big unit="件">{countUp(s.posts, seg(p, 0.47, 0.54) * 2)}</Big></div><div><Label>リアクション</Label><Big unit="個">{countUp(s.reactions, seg(p, 0.47, 0.54) * 2)}</Big></div></div>
-                写真やひとことをWに残して、畑のようすをみんなで見守っています。
+              <Chapter p={p} from={0.35} to={0.46} num="03 / 05" title="Wでつながった1年">
+                <div className="mb-2 flex flex-wrap gap-x-2"><div><Label>Wの投稿</Label><Big unit="件">{countUp(s.posts, cu(0.35))}</Big></div><div><Label>リアクション</Label><Big unit="個">{countUp(s.reactions, cu(0.35))}</Big></div></div>
+                {s.topPost ? (
+                  <div className="mt-1 bg-white/70 border-2 border-ink/20 rounded-2xl px-3 py-2">
+                    <div className="text-xs lg:text-sm text-terra-600 font-black">いちばんリアクションが集まった投稿（{s.topPost.n}個）</div>
+                    <div className="text-ink line-clamp-2">「{s.topPost.body}」</div>
+                    <div className="text-xs lg:text-sm text-soil-400">{s.topPost.by}</div>
+                  </div>
+                ) : <>写真やひとことを残して、畑のようすをみんなで見守りました。</>}
               </Chapter>
             </div>
             <div className="[grid-area:1/1]">
-              <Chapter p={p} from={0.69} to={0.85} num="04 / 04" title="続けてきたから、芽が出た">
-                <div className="mb-2"><Label>記録がついた割合</Label><Big unit="%">{countUp(s.rate, seg(p, 0.7, 0.77) * 2)}</Big></div>
-                担当の回のうち、「水やり」か「雨でおやすみ」の記録がついた割合です。1滴ずつの積み重ねが、畑を育てています。
+              <Chapter p={p} from={0.47} to={0.6} num="04 / 05" title="野菜キャッチ">
+                <div className="mb-2 flex flex-wrap gap-x-2"><div><Label>遊ばれた回数</Label><Big unit="回">{countUp(s.plays, cu(0.47))}</Big></div><div><Label>遊んだ人</Label><Big unit="人">{countUp(s.players, cu(0.47))}</Big></div></div>
+                {s.topScore && <>今年の最高点は<b className="text-ink">{s.topScore.name}さんの{s.topScore.score.toLocaleString()}点</b>。来年はだれが塗りかえる？</>}
               </Chapter>
             </div>
             <div className="[grid-area:1/1]">
-              <Chapter p={p} from={0.87} to={1.2} title="次の1滴は、あなたから">
-                今日の水やりの担当や記録は、草プロジェクトのページから。
-                {s.plays !== null && <> 野菜キャッチはこれまでに{s.plays.toLocaleString()}回遊ばれています。</>}
+              <Chapter p={p} from={0.69} to={0.85} num="05 / 05" title="続けてきたから、芽が出た">
+                <div className="mb-2"><Label>記録がついた割合</Label><Big unit="%">{countUp(s.rate, cu(0.69))}</Big></div>
+                担当の回のうち、「水やり」か「雨でおやすみ」の記録がついた割合です。1滴ずつの積み重ねが、畑を育ててくれました。
+              </Chapter>
+            </div>
+            <div className="[grid-area:1/1]">
+              <Chapter p={p} from={0.87} to={1.2} num="2026 → 2027" title="今年もおつかれさまでした！">
+                水やり、記録、Wへの投稿。みんなの1滴のおかげで、草プロの1年目が育ちました。
+                来年の最初の1滴も、あなたから。
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Link to="/" className="bg-leaf-500 text-white font-black border-2 border-ink rounded-full px-5 py-2 lg:px-7 lg:py-3 lg:text-lg">草プロジェクトへ</Link>
                   <Link to="/catch" className="hidden lg:inline-block bg-white font-black border-2 border-ink rounded-full px-7 py-3 text-lg">野菜キャッチ</Link>
