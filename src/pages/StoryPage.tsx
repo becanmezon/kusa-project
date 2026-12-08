@@ -17,6 +17,9 @@ const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const backOut = (t: number) => { const s = 1.7; const u = t - 1; return 1 + u * u * ((s + 1) * u + s) }
 
+// 運営の人は「いちばん水やりした人」の対象にしない
+const STAFF = new Set(['礼'])
+
 const GROUND = 4600 // 地面の高さ（世界の座標）
 const CAN = { x: 500, y: 250 }
 
@@ -274,7 +277,7 @@ export function StoryPage() {
       }
       // いちばん水やりした人（同じ回数なら全員）
       const per = new Map<string, number>()
-      w.filter((x) => x.status === 'watered' && x.by_name?.trim()).forEach((x) => per.set(x.by_name.trim(), (per.get(x.by_name.trim()) ?? 0) + 1))
+      w.filter((x) => x.status === 'watered' && x.by_name?.trim() && !STAFF.has(x.by_name.trim())).forEach((x) => per.set(x.by_name.trim(), (per.get(x.by_name.trim()) ?? 0) + 1))
       const maxN = Math.max(0, ...per.values())
       set({
         topWaterer: maxN > 0 ? { names: [...per].filter(([, n]) => n === maxN).map(([k]) => k), n: maxN } : null,
