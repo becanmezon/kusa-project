@@ -277,7 +277,9 @@ export function StoryPage() {
       }
       // いちばん水やりした人（同じ回数なら全員）
       const per = new Map<string, number>()
-      w.filter((x) => x.status === 'watered' && x.by_name?.trim() && !STAFF.has(x.by_name.trim())).forEach((x) => per.set(x.by_name.trim(), (per.get(x.by_name.trim()) ?? 0) + 1))
+      // 「礼・四角目」のように2人で記録した回は、それぞれ1回ずつ数える
+      w.filter((x) => x.status === 'watered').forEach((x) => (x.by_name ?? '').split(/[・、,，]/).map((n) => n.trim())
+        .filter((n) => n && !STAFF.has(n)).forEach((n) => per.set(n, (per.get(n) ?? 0) + 1)))
       const maxN = Math.max(0, ...per.values())
       set({
         topWaterer: maxN > 0 ? { names: [...per].filter(([, n]) => n === maxN).map(([k]) => k), n: maxN } : null,
