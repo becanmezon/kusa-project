@@ -375,7 +375,7 @@ export function StoryPage() {
             <circle r={58} fill={C.sun} stroke={INK} strokeWidth={5} />
           </g>
           {veg > 0 && (
-            <g transform={`translate(${minX + VW - 150},${120}) scale(${backOut(clamp(veg * 1.4))})`}>
+            <g transform={`translate(${minX + VW - (portrait ? 190 : 150)},${portrait ? 200 : 120}) scale(${backOut(clamp(veg * 1.4))})`}>
               {Array.from({ length: 10 }, (_, i) => (
                 <line key={i} x1={0} y1={-78} x2={0} y2={-100} stroke={INK} strokeWidth={6} strokeLinecap="round" transform={`rotate(${i * 36 + t * 12})`} />
               ))}
@@ -395,11 +395,18 @@ export function StoryPage() {
 
           <g transform={`translate(${shake},${-camY})`}>
             {/* 雲（奥行きで動く速さを変える） */}
-            {CLOUDS.map((c, i) => (
-              <g key={i} transform={`translate(0,${(c.y - camY) * c.par + VH * 0.5 * (1 - c.par) + camY})`} opacity={c.par < 0.8 ? 0.75 : 1}>
-                <Cloud x={c.x + Math.sin(t * 0.2 + i) * 12} y={0} s={c.s} rain={c.rain} t={t} />
-              </g>
-            ))}
+            {CLOUDS.map((c, i) => {
+              // 最後は雲が左右に流れて晴れる（太陽と重ならないように）
+              const clear = smooth(seg(p, P.vegStart - 0.04, P.vegStart + 0.08))
+              const away = (c.x < 500 ? -1 : 1) * clear * VW * 0.7
+              const o = (c.par < 0.8 ? 0.75 : 1) * (1 - clear)
+              if (o <= 0.01) return null
+              return (
+                <g key={i} transform={`translate(${away},${(c.y - camY) * c.par + VH * 0.5 * (1 - c.par) + camY})`} opacity={o}>
+                  <Cloud x={c.x + Math.sin(t * 0.2 + i) * 12} y={0} s={c.s} rain={c.rain} t={t} />
+                </g>
+              )
+            })}
 
             <WateringCan tilt={tilt} />
 
@@ -451,7 +458,7 @@ export function StoryPage() {
             {(['tomato', 'carrot', 'eggplant', 'tomato', 'carrot'] as const).map((name, i) => {
               const k = backOut(seg(veg, i * 0.12, i * 0.12 + 0.4))
               if (k <= 0) return null
-              const pos = [[360, -150], [660, -170], [770, -40], [300, -40], [560, -330]][i]
+              const pos = [[850, -190], [660, -170], [770, -40], [640, -40], [560, -330]][i]
               return (
                 <g key={i} transform={`translate(${pos[0]},${GROUND + pos[1] + Math.sin(t * 2 + i) * 6}) scale(${k})`}>
                   <image href={spriteUrl(name)} x={-60} y={-60} width={120} height={120} />
