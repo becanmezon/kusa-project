@@ -8,6 +8,7 @@ const AdminPage   = lazy(() => import('./pages/AdminPage').then(m => ({ default:
 const DisplayPage = lazy(() => import('./pages/DisplayPage').then(m => ({ default: m.DisplayPage })))
 const CatchPage   = lazy(() => import('./pages/CatchPage').then(m => ({ default: m.CatchPage })))
 const MarchPage   = lazy(() => import('./pages/MarchPage').then(m => ({ default: m.MarchPage })))
+const StoryPage   = lazy(() => import('./pages/StoryPage').then(m => ({ default: m.StoryPage })))
 const SummaryPage = lazy(() => import('./pages/SummaryPage').then(m => ({ default: m.SummaryPage })))
 
 function Loading() {
@@ -30,6 +31,7 @@ const router = createBrowserRouter([
       { path: '/catch',   element: page(<CatchPage />) },
       { path: '/march',   element: page(<MarchPage />) },
       { path: '/summary', element: page(<SummaryPage />) },
+      { path: '/story',   element: page(<StoryPage />) },
       { path: '/classic', element: <MemberPage variant="classic" /> },
       // 以前あった紙の当番表デザインのURLは、旧デザインへ送る
       { path: '/paper',   element: <Navigate to="/classic" replace /> },
