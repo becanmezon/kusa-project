@@ -181,25 +181,25 @@ function Chapter({ p, from, to, num, title, children }: { p: number; from: numbe
   const o = Math.min(fadeIn, fadeOut)
   return (
     <div
-      className="pointer-events-auto w-full max-w-md bg-paper/95 border-2 border-ink rounded-3xl px-5 py-4 sm:px-7 sm:py-6 shadow-[5px_6px_0_rgba(46,41,36,0.9)]"
+      className="pointer-events-auto w-full max-w-md lg:max-w-xl 2xl:max-w-2xl bg-paper/95 border-2 lg:border-[3px] border-ink rounded-3xl lg:rounded-[2rem] px-5 py-4 sm:px-7 sm:py-6 lg:px-10 lg:py-9 shadow-[5px_6px_0_rgba(46,41,36,0.9)] lg:shadow-[8px_9px_0_rgba(46,41,36,0.9)]"
       style={{ opacity: o, transform: `translateY(${(1 - fadeIn) * 30 - (1 - fadeOut) * 20}px)` }}
     >
-      {num && <div className="text-xs font-black tracking-[0.2em] text-terra-600 mb-1 tabular-nums">{num}</div>}
-      <h2 className="text-2xl sm:text-3xl font-black leading-tight mb-2">{title}</h2>
-      <div className="text-soil-600 font-bold leading-relaxed text-sm sm:text-base">{children}</div>
+      {num && <div className="text-xs lg:text-base font-black tracking-[0.2em] text-terra-600 mb-1 lg:mb-2 tabular-nums">{num}</div>}
+      <h2 className="text-2xl sm:text-3xl lg:text-[2.6rem] font-black leading-tight mb-2 lg:mb-4">{title}</h2>
+      <div className="text-soil-600 font-bold leading-relaxed text-sm sm:text-base lg:text-lg 2xl:text-xl">{children}</div>
     </div>
   )
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return <div className="text-xs font-black text-soil-400">{children}</div>
+  return <div className="text-xs lg:text-sm 2xl:text-base font-black text-soil-400">{children}</div>
 }
 
 function Big({ children, unit }: { children: ReactNode; unit: string }) {
   return (
     <span className="inline-flex items-baseline gap-1 mr-3">
-      <span className="text-4xl sm:text-5xl font-black text-leaf-700 tabular-nums">{children}</span>
-      <span className="text-base font-black text-ink">{unit}</span>
+      <span className="text-4xl sm:text-5xl lg:text-6xl 2xl:text-7xl font-black text-leaf-700 tabular-nums">{children}</span>
+      <span className="text-base lg:text-xl font-black text-ink">{unit}</span>
     </span>
   )
 }
@@ -346,10 +346,12 @@ export function StoryPage() {
             <WateringCan tilt={tilt} />
 
             {/* 注いでいる水 */}
-            {pour > 0.2 && p < P.dropStart + 0.04 && Array.from({ length: 16 }, (_, i) => {
-              const ph = (t * 1.8 + i / 16) % 1
+            {pour > 0.2 && p < P.dropStart + 0.04 && Array.from({ length: 5 }, (_, i) => {
+              const ph = (t * 1.1 + i / 5) % 1
               const fade = 1 - seg(p, P.dropStart, P.dropStart + 0.04)
-              return <Drop key={i} x={tip.x + ph * 50} y={tip.y + 10 + ph * ph * 340} sx={0.2 - ph * 0.06} sy={(0.2 - ph * 0.06) * (1 + ph * 0.6)} face={false} opacity={fade * (1 - ph * 0.5)} />
+              // 注ぎ口を出たときから速さがあるので、しずくの間かくがつまらない
+              const sc = 0.2 + rnd(i + 70) * 0.05
+              return <Drop key={i} x={tip.x + 6 + ph * 40} y={tip.y + 22 + ph * 150 + ph * ph * 230} sx={sc} sy={sc * (1 + ph * 0.4)} face={false} opacity={fade * Math.min(1, ph * 8) * (1 - ph * 0.5)} />
             })}
 
             {/* いっしょに落ちる小さなしずく */}
@@ -412,8 +414,8 @@ export function StoryPage() {
         </header>
 
         {/* 文字（スマホは下、PCは左） */}
-        <div className={`absolute pointer-events-none flex ${portrait ? 'inset-x-3 bottom-4 justify-center' : 'left-[6%] top-0 bottom-0 items-center'}`}>
-          <div className="grid">
+        <div className={`absolute pointer-events-none flex ${portrait ? 'inset-x-3 bottom-4 justify-center' : 'left-[5%] top-0 bottom-0 items-center w-[min(42%,44rem)]'}`}>
+          <div className="grid w-full">
             <div className="[grid-area:1/1]">
               <Chapter p={p} from={-0.2} to={0.08} title="草プロのものがたり">
                 じょうろから落ちる1滴を追いかけて、
@@ -450,8 +452,8 @@ export function StoryPage() {
                 今日の水やりの担当や記録は、草プロジェクトのページから。
                 {s.plays !== null && <> 野菜キャッチはこれまでに{s.plays.toLocaleString()}回遊ばれています。</>}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Link to="/" className="bg-leaf-500 text-white font-black border-2 border-ink rounded-full px-5 py-2">草プロジェクトへ</Link>
-                  <Link to="/catch" className="hidden lg:inline-block bg-white font-black border-2 border-ink rounded-full px-5 py-2">野菜キャッチ</Link>
+                  <Link to="/" className="bg-leaf-500 text-white font-black border-2 border-ink rounded-full px-5 py-2 lg:px-7 lg:py-3 lg:text-lg">草プロジェクトへ</Link>
+                  <Link to="/catch" className="hidden lg:inline-block bg-white font-black border-2 border-ink rounded-full px-7 py-3 text-lg">野菜キャッチ</Link>
                 </div>
               </Chapter>
             </div>
