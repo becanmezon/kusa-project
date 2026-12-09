@@ -101,7 +101,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
     }
   }
 
-  // ── 隠しコマンド: Wタブ連打で管理画面へ ──────────────────────
+  // ── 隠しコマンド: Wタブ連打で「2026年のふりかえり」へ ──────────
   const whisperTapRef = useRef({ count: 0, lastTapAt: 0 })
   const handleWhisperTabTap = () => {
     changeTab('whisper')
@@ -113,7 +113,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
 
     if (tapState.count >= DISPLAY_MODE_TAP_COUNT) {
       tapState.count = 0
-      navigate('/admin')
+      navigate('/story')
     }
   }
   // ── 隠しコマンド: 今日タブを5回連続で押すと、旧デザイン（/classic）と行き来する ──
@@ -655,13 +655,6 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
             </span>
             <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">達成率・ランキング・人気の投稿 </span>›</span>
           </Link>
-          <Link
-            to="/story"
-            className="soft-card mb-4 flex items-center justify-between px-4 lg:px-6 py-3 hover:bg-sky/40"
-          >
-            <span className="font-black whitespace-nowrap">2026年のふりかえりを見る</span>
-            <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">6月からの半年をまとめて </span>›</span>
-          </Link>
           <WateringHistory
             history={buildWateringHistory(viewWaterings, historyPastDays + 1)}
             shifts={shifts}
@@ -699,7 +692,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
 
-        {/* W タブ（2秒以内に5回連続タップで管理画面へ） */}
+        {/* W タブ（2秒以内に5回連続タップでふりかえりへ） */}
         <button
           onClick={handleWhisperTabTap}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-3 text-xs font-bold transition-colors ${
