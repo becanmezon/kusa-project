@@ -5,6 +5,7 @@ import { INK, C } from '../components/illust/palette'
 import { Medal } from '../components/illust/Illust'
 import { spriteUrl } from '../lib/catchSprites'
 import { fetchWaterings, fetchShifts, fetchPosts, fetchReactions, fetchCatchScoresBetween, markStorySeen } from '../lib/db'
+import { fetchMembers } from '../lib/members'
 import { HISTORY_START_DATE, getSlotsForDate } from '../lib/wateringRule'
 import { today, getSavedName } from '../lib/utils'
 
@@ -18,8 +19,6 @@ const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const backOut = (t: number) => { const s = 1.7; const u = t - 1; return 1 + u * u * ((s + 1) * u + s) }
 
-// 運営の人は「いちばん水やりした人」の対象にしない
-const STAFF = new Set(['礼'])
 
 const GROUND = 4600 // 地面の高さ（世界の座標）
 const CAN = { x: 500, y: 250 }
@@ -260,7 +259,9 @@ export function StoryPage() {
   useEffect(() => {
     const to = today()
     const set = (part: Partial<Stats>) => setStats((s) => ({ ...s, ...part }))
-    fetchWaterings(HISTORY_START_DATE, to).then((w) => {
+    // 運営の人（管理画面のメンバーで「運営」にした人）は「いちばん水やりした人」の対象にしない
+    Promise.all([fetchWaterings(HISTORY_START_DATE, to), fetchMembers()]).then(([w, members]) => {
+      const STAFF = new Set(members.filter((m) => m.is_staff).map((m) => m.name))
       // 記録がついた割合：きのうまでの担当枠のうち「水やり」か「雨」の記録があった割合
       const done = new Set(w.map((x) => `${x.date}|${x.slot}`))
       let slots = 0, ok = 0

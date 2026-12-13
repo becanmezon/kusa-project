@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Save, Trash2, Sun, Moon } from 'lucide-react'
 import type { Shift } from '../types'
 import { formatDate } from '../lib/utils'
-import { MEMBERS } from '../lib/members'
+import { useMembers } from '../lib/members'
 
 // 週の月曜から7日分の "YYYY-MM-DD" を返す
 function weekDates(base: Date): string[] {
@@ -29,15 +29,17 @@ interface Props {
 }
 
 function MemberChips({
+  names,
   selected,
   onToggle,
 }: {
+  names: string[]
   selected: string[]
   onToggle: (name: string) => void
 }) {
   return (
     <div className="flex flex-wrap gap-1.5 mt-1">
-      {MEMBERS.map(name => {
+      {names.map(name => {
         const isOn = selected.includes(name)
         return (
           <button
@@ -58,6 +60,8 @@ function MemberChips({
 }
 
 export function WeeklyShiftEditor({ shifts, onSave, onDelete }: Props) {
+  // 水やり担当にできるのは草プロのメンバーだけ
+  const memberNames = useMembers().filter(m => m.is_member).map(m => m.name)
   const [base,     setBase]     = useState(() => new Date())
   const [editMap,  setEditMap]  = useState<Map<string, DayEdit>>(new Map())
   const [saving,   setSaving]   = useState(false)
@@ -176,6 +180,7 @@ export function WeeklyShiftEditor({ shifts, onSave, onDelete }: Props) {
                 )}
               </div>
               <MemberChips
+                names={memberNames}
                 selected={edit.morning}
                 onToggle={name => toggleMember(dateStr, 'morning', name)}
               />
@@ -194,6 +199,7 @@ export function WeeklyShiftEditor({ shifts, onSave, onDelete }: Props) {
                 )}
               </div>
               <MemberChips
+                names={memberNames}
                 selected={edit.evening}
                 onToggle={name => toggleMember(dateStr, 'evening', name)}
               />

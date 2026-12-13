@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { saveName } from '../lib/utils'
-import { MEMBERS } from '../lib/members'
+import { useMembers } from '../lib/members'
 import { GardenScene } from './illust/Illust'
 
 interface Props {
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export function NameModal({ onSave }: Props) {
+  const members = useMembers()
   const [selected, setSelected] = useState('')
   const [freeInput, setFreeInput] = useState('')
 
@@ -47,8 +48,8 @@ export function NameModal({ onSave }: Props) {
           className="w-full border-2 border-ink rounded-xl px-3 py-3 bg-white focus:outline-none focus:ring-2 focus:ring-sky-dark mb-4 text-base font-bold"
         >
           <option value="">── 名前を選ぶ ──</option>
-          {MEMBERS.map(name => (
-            <option key={name} value={name}>{name}</option>
+          {members.map(m => (
+            <option key={m.name} value={m.name}>{m.name}</option>
           ))}
         </select>
 

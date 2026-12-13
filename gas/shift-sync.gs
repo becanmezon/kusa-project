@@ -14,7 +14,7 @@
  *           setupTrigger() を1回実行する（1時間ごとに自動反映）。
  * サイトの「更新」ボタン用: 「デプロイ」→「ウェブアプリ」で公開すると doGet() が呼ばれて即反映される。
  *
- * ※水やり未完了メールは別スクリプト（gas/mail-notify.gs、kusapurobekan@gmail.com で実行）に移動。
+ * 草プロ外の人（担当にしない人）はアプリの管理画面の「メンバー」で設定する（members テーブル）。
  */
 
 const SOURCE_SPREADSHEET_ID = '1_-RvDGJxyyIflvK3ZasgGC6dO0sm2sRbIGAsAnOHCfE'
@@ -24,7 +24,9 @@ const SOURCE_SHEET_NAME = 'シフト'
 const NAME_FIX = { '柿崎': '柿﨑' }
 
 // 草プロのメンバーではない人（シフトに入っていても水やり担当にしない）
-const NON_MEMBERS = ['沼田', '今川', '香川', '樋口', '宮本', 'キム']
+// ふだんはアプリの管理画面（/admin →「メンバー」）で「草プロ」を外した人を Supabase の members から読む。
+// members が読めないときだけ、この一覧を使う（2026-12-13 時点の予備）
+const FALLBACK_NON_MEMBERS = ['沼田', '今川', '香川', '樋口', '宮本', 'キム']
 
 // 夜の水やりを ③コマ → ②コマ に変えた日（この日以降は ② を夜担当として読む）
 const EVENING_SLOT2_FROM = '2026-10-24'
@@ -39,6 +41,7 @@ function syncShifts() {
   const sheet = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID).getSheetByName(SOURCE_SHEET_NAME)
   if (!sheet) throw new Error('シート「' + SOURCE_SHEET_NAME + '」が見つかりません')
 
+  const nonMembers = loadNonMembers(url, key)
   const values = sheet.getRange(1, 1, 4, sheet.getLastColumn()).getValues()
   const rows = []
 
@@ -52,7 +55,7 @@ function syncShifts() {
       const mark = String(values[r][c]).trim()
       const names = [values[r][c + 1], values[r][c + 2]]
         .map(cleanName)
-        .filter(function (n) { return n !== '' && NON_MEMBERS.indexOf(n) === -1 })
+        .filter(function (n) { return n !== '' && nonMembers.indexOf(n) === -1 })
       if (mark === '①') shift.morning_names = names
       if (mark === eveningMark) shift.evening_names = names
     }
@@ -84,6 +87,27 @@ function syncShifts() {
     console.log(s.date + '  朝: ' + (s.morning_names.join('・') || 'なし') + '  夜: ' + (s.evening_names.join('・') || 'なし'))
   })
   return rows.length
+}
+
+/** 管理画面で「草プロ」を外した人の名前一覧。読めなければ予備の一覧 */
+function loadNonMembers(url, key) {
+  try {
+    const res = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/rest/v1/members?select=name&is_member=eq.false', {
+      headers: { apikey: key, Authorization: 'Bearer ' + key },
+      muteHttpExceptions: true,
+    })
+    if (res.getResponseCode() >= 300) throw new Error(res.getResponseCode() + ' ' + res.getContentText())
+    const all = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/rest/v1/members?select=name&limit=1', {
+      headers: { apikey: key, Authorization: 'Bearer ' + key },
+      muteHttpExceptions: true,
+    })
+    // members が空（まだ誰も登録されていない）なら予備を使う
+    if (all.getResponseCode() >= 300 || JSON.parse(all.getContentText()).length === 0) return FALLBACK_NON_MEMBERS
+    return JSON.parse(res.getContentText()).map(function (r) { return cleanName(r.name) })
+  } catch (e) {
+    console.log('members を読めなかったので予備の一覧を使います: ' + e)
+    return FALLBACK_NON_MEMBERS
+  }
 }
 
 /** サイトの「更新」ボタンから呼ばれる（ウェブアプリとして公開して使う） */

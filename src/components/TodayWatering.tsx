@@ -10,6 +10,9 @@ import {
 import { SlotChip } from './SlotChip'
 import { STATE_TONE } from './stateTone'
 import { isPendingRecord } from '../lib/outbox'
+import { slotNames } from '../lib/shiftNames'
+import { todayWeather, type Weather } from '../lib/weather'
+import { WeatherStrip } from './WeatherStrip'
 
 interface Props {
   userName: string
@@ -20,10 +23,13 @@ interface Props {
   onWater: (note: string, slot: 'morning' | 'evening') => Promise<void>
   onRain: (note: string, slot: 'morning' | 'evening') => Promise<void>
   onUndo: (slot: 'morning' | 'evening') => Promise<void>
+  /** 天気（読めていなければ null） */
+  weather?: Weather | null
 }
 
 function shiftNames(shift: Shift | null, slot: 'morning' | 'evening'): string {
-  const names = shift ? (slot === 'morning' ? shift.morning_names : shift.evening_names) : []
+  const { regular, volunteer } = slotNames(shift, slot)
+  const names = volunteer ? [...regular, `${volunteer}（代わり）`] : regular
   return names.length > 0 ? names.join('・') : '担当なし'
 }
 
@@ -37,9 +43,11 @@ interface SlotCardProps {
   onWater: (note: string, slot: 'morning' | 'evening') => Promise<void>
   onRain: (note: string, slot: 'morning' | 'evening') => Promise<void>
   onUndo: (slot: 'morning' | 'evening') => Promise<void>
+  /** 雨の日は「雨だった」を先に・目立たせて出す */
+  rainy?: boolean
 }
 
-function SlotCard({ userName, slot, watering, todayShift, onWater, onRain, onUndo }: SlotCardProps) {
+function SlotCard({ userName, slot, watering, todayShift, onWater, onRain, onUndo, rainy = false }: SlotCardProps) {
   const [note,     setNote]     = useState('')
   const [loading,  setLoading]  = useState(false)
   const [showUndo, setShowUndo] = useState(false)
@@ -100,7 +108,7 @@ function SlotCard({ userName, slot, watering, todayShift, onWater, onRain, onUnd
               <br className="lg:hidden" />
               <span className="hidden lg:inline"> </span>
               <span className="font-black">{shiftNames(todayShift, slot)}</span>
-              {todayShift && (slot === 'morning' ? todayShift.morning_names : todayShift.evening_names).length > 0 && (
+              {slotNames(todayShift, slot).regular.length > 0 && !slotNames(todayShift, slot).volunteer && (
                 <span className="text-ink/70"> さん</span>
               )}
             </p>
@@ -114,22 +122,30 @@ function SlotCard({ userName, slot, watering, todayShift, onWater, onRain, onUnd
                 className="w-full border-2 border-ink/25 rounded-xl px-4 py-2 lg:py-3 short:py-2 text-sm lg:text-base bg-white/70 placeholder:text-soil-400 text-left focus:outline-none focus:border-ink resize-none"
               />
             </label>
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                onClick={() => wrap(() => onWater(note, slot).then(() => setNote('')))}
-                disabled={loading}
-                className="hand-btn bg-grass hover:bg-grass-dark font-black py-3 lg:py-5 short:py-3 flex items-center justify-center gap-2 text-base lg:text-2xl short:text-xl disabled:opacity-50"
-              >
-                <WateringCanIcon size={26} className="lg:w-9 lg:h-9" /> 水やりした
-              </button>
-              <button
-                onClick={() => wrap(() => onRain(note, slot).then(() => setNote('')))}
-                disabled={loading}
-                className="hand-btn bg-sky hover:bg-sky-dark font-black py-3 lg:py-5 short:py-3 flex items-center justify-center gap-2 text-base lg:text-2xl short:text-xl disabled:opacity-50"
-              >
-                <RainCloudIcon size={26} className="lg:w-9 lg:h-9" /> 雨だった
-              </button>
-            </div>
+            {(() => {
+              const waterBtn = (
+                <button
+                  key="water"
+                  onClick={() => wrap(() => onWater(note, slot).then(() => setNote('')))}
+                  disabled={loading}
+                  className={`hand-btn ${rainy ? 'bg-white hover:bg-grass/40' : 'bg-grass hover:bg-grass-dark'} font-black py-3 lg:py-5 short:py-3 flex items-center justify-center gap-2 text-base lg:text-2xl short:text-xl disabled:opacity-50`}
+                >
+                  <WateringCanIcon size={26} className="lg:w-9 lg:h-9" /> 水やりした
+                </button>
+              )
+              const rainBtn = (
+                <button
+                  key="rain"
+                  onClick={() => wrap(() => onRain(note, slot).then(() => setNote('')))}
+                  disabled={loading}
+                  className={`hand-btn ${rainy ? 'bg-sky-dark ring-4 ring-sky' : 'bg-sky hover:bg-sky-dark'} font-black py-3 lg:py-5 short:py-3 flex items-center justify-center gap-2 text-base lg:text-2xl short:text-xl disabled:opacity-50`}
+                >
+                  <RainCloudIcon size={26} className="lg:w-9 lg:h-9" /> 雨だった
+                </button>
+              )
+              // 雨の日は「雨だった」を左（先）に出す
+              return <div className="grid grid-cols-2 gap-4">{rainy ? [rainBtn, waterBtn] : [waterBtn, rainBtn]}</div>
+            })()}
           </>
         )}
 
@@ -204,10 +220,12 @@ function shortDate(dateStr: string): string {
 
 export function TodayWatering({
   userName, todayMorningWatering, todayEveningWatering,
-  todayShift, tomorrowShift, onWater, onRain, onUndo,
+  todayShift, tomorrowShift, onWater, onRain, onUndo, weather = null,
 }: Props) {
   const todayStr    = today()
   const tomorrowStr = tomorrow()
+  const tw          = todayWeather(weather, todayStr)
+  const rainy       = tw?.rainy ?? false
 
   // 朝／夜どちらの枠を出すかは wateringRule.ts の判定に従う。
   // 明日の担当は「明日の日付」で判定するので、ルール切り替え日の前日でも正しく2枠表示になる。
@@ -226,8 +244,11 @@ export function TodayWatering({
         <p className="text-3xl lg:text-5xl short:text-4xl font-black mt-2 lg:mt-0 tracking-tight tabular-nums">{formatDate(todayStr)}</p>
       </div>
 
+      {tw && <WeatherStrip w={tw} />}
+
       <SlotCard
         userName={userName}
+        rainy={rainy}
         slot="morning"
         watering={todayMorningWatering}
         todayShift={todayShift}
@@ -240,6 +261,7 @@ export function TodayWatering({
       {showEvening && (
         <SlotCard
           userName={userName}
+          rainy={rainy}
           slot="evening"
           watering={todayEveningWatering}
           todayShift={todayShift}

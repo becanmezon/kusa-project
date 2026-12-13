@@ -14,6 +14,17 @@ export interface Shift {
   morning_names: string[]         // 朝担当
   evening_names: string[]         // 夜担当
   created_at: string
+  /** 「私がやります」で入った人（volunteers テーブルから画面側で足す。morning_names / evening_names にも含まれる） */
+  morning_volunteer?: string | null
+  evening_volunteer?: string | null
+}
+
+/** 「私がやります」（担当なしの日に代わりに入る人）。shifts とは別の表なのでシフト取り込みで消えない */
+export interface Volunteer {
+  date: string                    // "YYYY-MM-DD"
+  slot: 'morning' | 'evening'
+  name: string
+  created_at: string
 }
 
 export interface Vegetable {

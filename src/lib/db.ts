@@ -2,7 +2,7 @@ import { getSupabase } from './supabase'
 import { restSelect, restUpsert, restDelete, restInsert, publicStorageUrl } from './rest'
 import { RestError } from './rest'
 import { resizeImage, today } from './utils'
-import type { Watering, Shift, Vegetable, Post, Reaction, Reply } from '../types'
+import type { Watering, Shift, Vegetable, Post, Reaction, Reply, Volunteer } from '../types'
 
 // ─── Waterings ────────────────────────────────────────────────
 
@@ -38,6 +38,59 @@ export async function fetchShifts(fromDate?: string, toDate?: string): Promise<S
   if (fromDate) params.push(['date', `gte.${fromDate}`])
   if (toDate)   params.push(['date', `lte.${toDate}`])
   return restSelect<Shift>('shifts', params)
+}
+
+// ─── 私がやります（volunteers） ───────────────────────────────
+// シフト取り込み（Apps Script）は shifts を上書きするので、代わりに入る人は別の表に残す。
+// 画面ではシフトと合わせて表示する（fetchShiftsWithVolunteers）。
+
+/** 期間内の「私がやります」。表がまだ無いときなどは空で返す（画面は従来どおり動く） */
+export async function fetchVolunteers(fromDate: string, toDate: string): Promise<Volunteer[]> {
+  try {
+    return await restSelect<Volunteer>('volunteers', [['date', `gte.${fromDate}`], ['date', `lte.${toDate}`]])
+  } catch (e) {
+    console.warn('[volunteers] 読めませんでした', e)
+    return []
+  }
+}
+
+/** 担当なしの日に「私がやります」。すでに誰かが入っていたら false */
+export async function addVolunteer(date: string, slot: 'morning' | 'evening', name: string): Promise<boolean> {
+  try {
+    await restInsert('volunteers', { date, slot, name })
+    return true
+  } catch (e) {
+    if (e instanceof RestError && e.status === 409) return false
+    throw e
+  }
+}
+
+/** 自分の「私がやります」を取り消す（他の人の分は消さない） */
+export async function removeVolunteer(date: string, slot: 'morning' | 'evening', name: string): Promise<void> {
+  await restDelete('volunteers', { date, slot, name })
+}
+
+/** シフトに「私がやります」を足す。シフトの行が無い日は、その日の行を作って足す */
+export function mergeVolunteers(shifts: Shift[], volunteers: Volunteer[]): Shift[] {
+  const byDate = new Map(shifts.map(s => [s.date, { ...s }]))
+  for (const v of volunteers) {
+    const s = byDate.get(v.date) ?? {
+      id: `volunteer-${v.date}`, date: v.date, morning_names: [], evening_names: [], created_at: v.created_at,
+    }
+    const key = v.slot === 'morning' ? 'morning_names' : 'evening_names'
+    const names = s[key] ?? []
+    s[key] = names.includes(v.name) ? names : [...names, v.name]
+    if (v.slot === 'morning') s.morning_volunteer = v.name
+    else s.evening_volunteer = v.name
+    byDate.set(v.date, s)
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** 画面表示用のシフト（「私がやります」込み） */
+export async function fetchShiftsWithVolunteers(fromDate: string, toDate: string): Promise<Shift[]> {
+  const [shifts, volunteers] = await Promise.all([fetchShifts(fromDate, toDate), fetchVolunteers(fromDate, toDate)])
+  return mergeVolunteers(shifts, volunteers)
 }
 
 /** シフトを登録（date がユニークなので upsert で上書き可） */

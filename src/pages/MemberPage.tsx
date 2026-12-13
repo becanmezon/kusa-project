@@ -28,9 +28,10 @@ import { getSupabase } from '../lib/supabase'
 import { listOutbox, queueOp, flushOutbox, requestBackgroundSync, applyPendingOps, type OutboxOp } from '../lib/outbox'
 import { requestShiftSync } from '../lib/shiftSync'
 import { useIsDesktop } from '../lib/useMediaQuery'
+import { useWeather } from '../lib/weather'
 import {
   fetchWaterings,
-  fetchShifts,
+  fetchShiftsWithVolunteers, addVolunteer, removeVolunteer,
   getVegetableImageUrl,
   buildWateringHistory,
   fetchPosts, insertPost, updatePostBody, deletePost, uploadPostImage,
@@ -142,6 +143,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
   const [syncMsg,    setSyncMsg]    = useState<string | null>(null)
   const viewWaterings = applyPendingOps(waterings, pendingOps)
   const [shifts,     setShifts]     = useState<Shift[]>([])
+  const weather = useWeather()
   const [posts,      setPosts]      = useState<Post[]>([])
   const [reactions,  setReactions]  = useState<Reaction[]>([])
   const [replies,    setReplies]    = useState<Reply[]>([])
@@ -172,7 +174,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
       // 「今日」に必要な水やり記録とシフトだけを待つ
       const [w, s] = await Promise.all([
         fetchWaterings(daysAgo(todayStr, 14), todayStr),
-        fetchShifts(daysAgo(todayStr, 14), daysAgo(todayStr, -7)),
+        fetchShiftsWithVolunteers(daysAgo(todayStr, 14), daysAgo(todayStr, -7)),
       ])
       setWaterings(w); setShifts(s)
     } catch (e) {
@@ -206,7 +208,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
     try {
       const [w, s, p, r, rep] = await Promise.all([
         fetchWaterings(daysAgo(todayStr, historyPastDaysRef.current), todayStr),
-        fetchShifts(daysAgo(todayStr, 14), daysAgo(todayStr, -7)),
+        fetchShiftsWithVolunteers(daysAgo(todayStr, 14), daysAgo(todayStr, -7)),
         fetchPosts(),
         fetchReactions(),
         fetchReplies(),
@@ -256,7 +258,10 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
           fetchWaterings(daysAgo(todayStr, historyPastDaysRef.current), todayStr).then(setWaterings).catch(console.error)
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'shifts' }, () => {
-          fetchShifts(daysAgo(todayStr, 14), daysAgo(todayStr, -7)).then(setShifts).catch(console.error)
+          fetchShiftsWithVolunteers(daysAgo(todayStr, 14), daysAgo(todayStr, -7)).then(setShifts).catch(console.error)
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'volunteers' }, () => {
+          fetchShiftsWithVolunteers(daysAgo(todayStr, 14), daysAgo(todayStr, -7)).then(setShifts).catch(console.error)
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => {
           fetchPosts().then(setPosts).catch(console.error)
@@ -346,6 +351,29 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
       navigator.serviceWorker?.removeEventListener('message', onSwMessage)
     }
   }, [userName, syncOutbox, refreshPending, reloadWaterings])
+
+  // ── 私がやります（担当なしの日に代わりに入る） ──────────────────
+  const reloadShifts = useCallback(async () => {
+    try { setShifts(await fetchShiftsWithVolunteers(daysAgo(todayStr, 14), daysAgo(todayStr, -7))) }
+    catch (e) { console.error(e) }
+  }, [todayStr])
+
+  const handleVolunteer = async (date: string, slot: 'morning' | 'evening') => {
+    try {
+      const ok = await addVolunteer(date, slot, userName!)
+      if (!ok) showSyncMsg('ほかの人が先に入りました')
+    } catch (e) {
+      console.error(e)
+      showSyncMsg('登録できませんでした。通信状態を確認してください')
+    }
+    await reloadShifts()
+  }
+
+  const handleCancelVolunteer = async (date: string, slot: 'morning' | 'evening') => {
+    try { await removeVolunteer(date, slot, userName!) }
+    catch (e) { console.error(e); showSyncMsg('取り消せませんでした。通信状態を確認してください') }
+    await reloadShifts()
+  }
 
   // ── W（つぶやき）ハンドラ ───────────────────────────────────
   const handlePost = async (body: string, imageFiles: File[]) => {
@@ -614,6 +642,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
             onWater={handleWater}
             onRain={handleRain}
             onUndo={handleUndo}
+            weather={weather}
           />
           {/* PCでは左列の下にWの最新投稿を表示 */}
           {isDesktop && (
@@ -635,6 +664,10 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
                 fill
                 history={buildWateringHistory(viewWaterings, historyPastDays + 1)}
                 shifts={shifts}
+                userName={userName}
+                onVolunteer={handleVolunteer}
+                onCancelVolunteer={handleCancelVolunteer}
+                weather={weather}
                 pastDays={historyPastDays}
                 hasMore={historyPastDays < HISTORY_MAX_PAST_DAYS}
                 loadingMore={loadingMoreHistory}
@@ -658,6 +691,10 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
           <WateringHistory
             history={buildWateringHistory(viewWaterings, historyPastDays + 1)}
             shifts={shifts}
+            userName={userName}
+            onVolunteer={handleVolunteer}
+            onCancelVolunteer={handleCancelVolunteer}
+            weather={weather}
             pastDays={historyPastDays}
             hasMore={historyPastDays < HISTORY_MAX_PAST_DAYS}
             loadingMore={loadingMoreHistory}

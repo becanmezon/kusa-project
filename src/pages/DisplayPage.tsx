@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { GardenScene, LogoSprout, SunIcon, MoonIcon, WateringCanIcon, RainCloudIcon, UmbrellaIcon, type SceneState } from '../components/illust/Illust'
 import { STATE_TONE } from '../components/stateTone'
-import { fetchWaterings, fetchShifts, upsertWatering, deleteWateringByDateSlot } from '../lib/db'
+import { fetchWaterings, fetchShiftsWithVolunteers, upsertWatering, deleteWateringByDateSlot } from '../lib/db'
 import { formatDate, formatTime, effectiveNow } from '../lib/utils'
 import { isDualSlotDate, type Slot } from '../lib/wateringRule'
 import type { Watering, Shift } from '../types'
@@ -53,7 +53,7 @@ export function DisplayPage() {
     try {
       const [waterings, shifts] = await Promise.all([
         fetchWaterings(ds, ds),
-        fetchShifts(ds, ds),
+        fetchShiftsWithVolunteers(ds, ds),
       ])
       setNow(at)
       setWatering(waterings.find(w => w.slot === sl) ?? null)

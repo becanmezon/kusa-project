@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { DoneMark, MissMark, TodoMark, RainCloudIcon } from './illust/Illust'
 import { SlotChip } from './SlotChip'
@@ -6,6 +6,8 @@ import { today } from '../lib/utils'
 import { isDualSlotDate, HISTORY_START_DATE } from '../lib/wateringRule'
 import type { Watering, Shift } from '../types'
 import type { HistoryEntry } from '../lib/db'
+import { slotNames } from '../lib/shiftNames'
+import type { Weather } from '../lib/weather'
 
 /** 未来に表示する日数（1週間先まで） */
 const FUTURE_DAYS = 7
@@ -42,13 +44,55 @@ function SlotLine({ slot, showSlot, icon, children }: {
   )
 }
 
-/** 予定（これからの担当） */
-function PlanLine({ slot, showSlot, names }: { slot: SlotKind; showSlot: boolean; names: string[] }) {
+/** 予定（これからの担当）。担当なしの日だけ「私がやります」ボタンを出す */
+function PlanLine({ slot, showSlot, shift, date, userName, onVolunteer, onCancelVolunteer }: {
+  slot: SlotKind
+  showSlot: boolean
+  shift: Shift | undefined
+  date: string
+  userName?: string
+  onVolunteer?: (date: string, slot: SlotKind) => Promise<void>
+  onCancelVolunteer?: (date: string, slot: SlotKind) => Promise<void>
+}) {
+  const [busy, setBusy] = useState(false)
+  const { regular, volunteer } = slotNames(shift, slot)
+  const run = async (fn?: (date: string, slot: SlotKind) => Promise<void>) => {
+    if (!fn || busy) return
+    setBusy(true)
+    try { await fn(date, slot) } finally { setBusy(false) }
+  }
+  const canVolunteer = regular.length === 0 && !volunteer && !!userName && !!onVolunteer
   return (
     <SlotLine slot={slot} showSlot={showSlot} icon={null}>
       <span className="text-sm text-soil-400">
-        {names.length > 0 ? names.join('・') : '担当なし'}
+        {regular.join('・')}
+        {volunteer && (
+          <>
+            {regular.length > 0 && '・'}
+            <span className="font-bold text-ink">{volunteer}</span>
+            <span className="text-xs">（代わり）</span>
+          </>
+        )}
+        {regular.length === 0 && !volunteer && '担当なし'}
       </span>
+      {canVolunteer && (
+        <button
+          onClick={() => run(onVolunteer)}
+          disabled={busy}
+          className="ml-2 align-middle whitespace-nowrap rounded-full border-2 border-ink bg-grass px-2.5 py-0.5 text-xs font-black hover:bg-grass-dark disabled:opacity-50"
+        >
+          私がやります
+        </button>
+      )}
+      {volunteer && volunteer === userName && onCancelVolunteer && (
+        <button
+          onClick={() => { if (confirm(`${date} の「私がやります」を取り消しますか？`)) run(onCancelVolunteer) }}
+          disabled={busy}
+          className="ml-2 align-middle text-xs font-bold text-ink/60 underline underline-offset-2 disabled:opacity-50"
+        >
+          取り消す
+        </button>
+      )}
     </SlotLine>
   )
 }
@@ -87,6 +131,26 @@ function RecordLine({ slot, showSlot, watering, pending }: {
   )
 }
 
+/** 右端の天気の列：過去と今日は降水量（目安）、未来は降水確率 */
+function WeatherCell({ weather, date, future }: { weather: Weather; date: string; future: boolean }) {
+  const day = weather.days[date]
+  if (!day) return <span />
+  if (future) {
+    const prob = day.prob ?? 0
+    return (
+      <span className={`leading-6 text-xs tabular-nums text-right whitespace-nowrap ${prob >= 50 ? 'font-bold text-[#2f6fa3]' : 'text-soil-400'}`} title="降水確率">
+        {prob}%
+      </span>
+    )
+  }
+  const mm = Math.round(day.precip * 10) / 10
+  return (
+    <span className={`leading-6 text-xs tabular-nums text-right whitespace-nowrap ${mm >= 1 ? 'font-bold text-[#2f6fa3]' : 'text-soil-400'}`} title="降水量（目安）">
+      {mm}mm
+    </span>
+  )
+}
+
 /** 日付の列（固定幅） */
 function DateCell({ date, tag }: { date: string; tag: 'today' | 'plan' | null }) {
   const [y, month, day] = date.split('-').map(Number)
@@ -108,6 +172,12 @@ function DateCell({ date, tag }: { date: string; tag: 'today' | 'plan' | null })
 interface Props {
   history: HistoryEntry[]
   shifts: Shift[]
+  /** 「私がやります」に使う自分の名前とハンドラ（無ければボタンを出さない） */
+  userName?: string
+  onVolunteer?: (date: string, slot: SlotKind) => Promise<void>
+  onCancelVolunteer?: (date: string, slot: SlotKind) => Promise<void>
+  /** 天気（あれば右端に降水量・降水確率を出す） */
+  weather?: Weather | null
   pastDays: number
   hasMore: boolean
   loadingMore: boolean
@@ -116,7 +186,7 @@ interface Props {
   fill?: boolean
 }
 
-export function WateringHistory({ history, shifts, pastDays, hasMore, loadingMore, onLoadMore, fill = false }: Props) {
+export function WateringHistory({ history, shifts, userName, onVolunteer, onCancelVolunteer, weather = null, pastDays, hasMore, loadingMore, onLoadMore, fill = false }: Props) {
   const todayStr    = today()
   const dates       = buildTimeline(todayStr, pastDays).filter(d => d >= HISTORY_START_DATE)
   const todayRef    = useRef<HTMLLIElement>(null)
@@ -165,6 +235,7 @@ export function WateringHistory({ history, shifts, pastDays, hasMore, loadingMor
         <span className="flex items-center gap-1"><DoneMark size={16} /> 水やり済み</span>
         <span className="flex items-center gap-1"><RainCloudIcon size={18} /> 雨</span>
         <span className="flex items-center gap-1"><MissMark size={16} /> 記録なし</span>
+        {weather && <span className="ml-auto font-normal text-soil-500">右端：降水量の目安／先の日は降水確率</span>}
       </div>
       <ul className={fill ? 'flex-1 min-h-0 overflow-y-auto' : ''}>
         {dates.map(date => {
@@ -173,18 +244,20 @@ export function WateringHistory({ history, shifts, pastDays, hasMore, loadingMor
           // 未来の担当予定／過去の実績どちらも、その日のルールで朝夜2行か1行かを決める
           const dual     = isDualSlotDate(date)
 
-          const rowGrid = 'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 items-start px-4 lg:px-6'
+          const rowGrid = `grid ${weather ? 'grid-cols-[6.5rem_minmax(0,1fr)_3rem]' : 'grid-cols-[6.5rem_minmax(0,1fr)]'} gap-x-4 items-start px-4 lg:px-6`
 
           // ── 未来: 担当予定 ─────────────────────────────
           if (isFuture) {
             const shift = shifts.find(s => s.date === date)
+            const planProps = { shift, date, userName, onVolunteer, onCancelVolunteer }
             return (
               <li key={date} className={`${rowGrid} border-b border-ink/10 last:border-0 py-2`}>
                 <DateCell date={date} tag="plan" />
                 <div className="space-y-1">
-                  <PlanLine slot="morning" showSlot={dual} names={shift?.morning_names ?? []} />
-                  {dual && <PlanLine slot="evening" showSlot names={shift?.evening_names ?? []} />}
+                  <PlanLine slot="morning" showSlot={dual} {...planProps} />
+                  {dual && <PlanLine slot="evening" showSlot {...planProps} />}
                 </div>
+                {weather && <WeatherCell weather={weather} date={date} future />}
               </li>
             )
           }
@@ -205,6 +278,7 @@ export function WateringHistory({ history, shifts, pastDays, hasMore, loadingMor
                 <RecordLine slot="morning" showSlot={dual} watering={morning} pending={isToday} />
                 {dual && <RecordLine slot="evening" showSlot watering={evening} pending={isToday} />}
               </div>
+              {weather && <WeatherCell weather={weather} date={date} future={false} />}
             </li>
           )
         })}
