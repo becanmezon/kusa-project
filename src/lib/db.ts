@@ -76,51 +76,7 @@ export async function fetchVegetables(): Promise<Vegetable[]> {
   return data ?? []
 }
 
-/** 野菜写真レコードを登録 */
-export async function insertVegetable(
-  name: string,
-  by_name: string,
-  note: string | null,
-  image_path: string,
-  day: string,
-): Promise<Vegetable> {
-  const supabase = await getSupabase()
-  const { data, error } = await supabase
-    .from('vegetables')
-    .insert({ name, by_name, note, image_path, day })
-    .select()
-    .single()
-  if (error) throw error
-  return data
-}
-
-/** 野菜写真を削除（ストレージの画像も同時に削除） */
-export async function deleteVegetable(id: string, image_path: string): Promise<void> {
-  const supabase = await getSupabase()
-  if (image_path) {
-    await supabase.storage.from('veg-photos').remove([image_path])
-  }
-  const { error } = await supabase.from('vegetables').delete().eq('id', id)
-  if (error) throw error
-}
-
 // ─── Storage（veg-photos バケット） ──────────────────────────
-
-/**
- * 画像をリサイズ・圧縮してからアップロードし、保存パスを返す
- * ファイル名: {year}/{timestamp}-{random}.jpg
- */
-export async function uploadVegetableImage(file: File): Promise<string> {
-  const supabase = await getSupabase()
-  const blob = await resizeImage(file) // 長辺900px / JPEG 0.8
-  const year = new Date().getFullYear()
-  const path = `${year}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`
-  const { error } = await supabase.storage
-    .from('veg-photos')
-    .upload(path, blob, { contentType: 'image/jpeg', upsert: false })
-  if (error) throw error
-  return path
-}
 
 /** Supabase Storage の公開URLを返す */
 export function getVegetableImageUrl(path: string): string {

@@ -109,8 +109,6 @@
 
 ルールを変えるときは `DUAL_SLOT_START_DATE` / `DUAL_SLOT_END_DATE` と `isDualSlotDate()` を直せば、今日・明日・履歴・展示モード・月のまとめ・ふりかえりすべてに反映されます。過去の日は当時のルールで表示されます。
 
-> ⚠️ `gas/mail-notify.gs`（停止中）は独自に同じ判定を持っています。再開するときはこちらも合わせて直してください（今は「10/17以降ずっと夜あり」のままで古い）。
-
 ---
 
 ## シフトの自動取り込み（Apps Script）
@@ -220,17 +218,15 @@ create table story_views (
 
 - Storage：バケット `veg-photos`（public）。投稿の写真は `posts/{年}/…jpg`。アップロード前に長辺900px・JPEG品質0.8に圧縮。
 - Realtime：`waterings` / `shifts` / `posts` / `reactions` / `replies` を Database → Replication の `supabase_realtime` に追加しておく。
-- 使っていないテーブル：`push_subscriptions`（通知用・0件）、`vegetables`（旧ギャラリー・0件）、`likes`（旧いいね）。
+- 使っていないテーブル：`push_subscriptions`（削除したプッシュ通知用・0件）、`vegetables`（旧ギャラリー・0件。月のまとめが読むだけ）、`likes`（旧いいね）。消してもよいが、`vegetables` を消すなら `src/lib/db.ts` の `fetchVegetables` と月のまとめの集計も直すこと。
 
 ---
 
 ## フォルダ構成
 
 ```
-api/ server/        Vercel のサーバー処理（プッシュ通知。今は使っていない → 下記）
 gas/
-  shift-sync.gs     シフト自動取り込み（稼働中）
-  mail-notify.gs    水やり未完了メール（停止中）
+  shift-sync.gs     シフト自動取り込み（Apps Script に貼って動かす）
 public/             アイコンなど
 src/
   App.tsx           ルーティング
@@ -293,7 +289,7 @@ npm run dev            # http://localhost:5173
 
 - GitHub の `main` に push すると Vercel が自動でビルド・公開します。
 - 環境変数は Vercel の Project → Settings → Environment Variables に、上の表と同じものを設定。変えたら再デプロイが必要。
-- `vercel.json`：SPA のため全パスを `index.html` へリライト（`/api/*` を除く）。
+- `vercel.json`：SPA のため全パスを `index.html` へリライト。サーバー処理（`api/`）や定時実行（Cron）はない。
 
 ---
 
@@ -315,10 +311,10 @@ URL に `?testdate=YYYY-MM-DD` を付けると、その日を「今日」とし�
 
 | もの | 状態 |
 |------|------|
-| プッシュ通知（`api/`、`server/`、`src/lib/push.ts`、`NotificationToggle.tsx`、`vercel.json` の `crons`、`sw.ts` の push 受信） | 通知をオンにするボタンが画面になく、購読0件。使わない方針。Vercel の Cron（17時・21時）は空振りで動いている |
-| `gas/mail-notify.gs` | 停止中（朝11時・夜20時に未記録ならメール。kusapurobekan@gmail.com で実行していた） |
-| `VegetableGallery.tsx`、`mock.ts`、`db.ts` の vegetables 関数 | どこからも使われていない |
-| `/march` | 試作 |
+| `/march` | 試作ゲーム（入口なし） |
+| `src/classic/` | 旧デザイン（`/classic`、今日タブ5回タップで切り替え）。不要になれば消せる |
+
+2026-12-13 に、プッシュ通知（`api/`、`server/`、`web-push`、Vercel Cron）、水やり未完了メール（`gas/mail-notify.gs`）、旧ギャラリー部品を削除しました。必要になったら Git の履歴（コミット `840df14` 以前）から戻せます。
 
 ---
 
@@ -342,6 +338,5 @@ URL に `?testdate=YYYY-MM-DD` を付けると、その日を「今日」とし�
 - [ ] Apps Script（シフト取り込み）を動かしている Google アカウント：現管理者の個人Gmail。引き継ぎ時は、新しい担当者のアカウントでスクリプトを作り直す（`gas/shift-sync.gs` を貼る → スクリプトプロパティ設定 → `setupTrigger()` 実行 → ウェブアプリとして公開し、URLを Vercel の `VITE_SHIFT_SYNC_URL` に設定）。古いアカウント側のトリガーは止める
 - [ ] 「草プロ転送用シフト」スプレッドシートの編集権限（オーナー移譲 or コピー。コピーした場合は `gas/shift-sync.gs` の `SOURCE_SPREADSHEET_ID` を新しいIDに変える）
 - [ ] 毎月、元データの `E2` に新しい月の別館シフト表のURLを貼る運用の引き継ぎ
-- [ ] kusapurobekan@gmail.com のアカウント情報（メール通知を再開する場合）
 - [ ] 管理画面の合言葉
 - [ ] 別館の展示用iPhoneで `/display` を開いたままにしておく運用

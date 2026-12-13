@@ -99,20 +99,3 @@ self.addEventListener('sync', (event: Event) => {
 self.addEventListener('message', event => {
   if (event.data?.type === 'kusa-outbox-flush') event.waitUntil(flushAndNotify().catch(() => {}))
 })
-
-// ─── プッシュ通知 ──────────────────────────────────────────────────
-self.addEventListener('push', event => {
-  const data = event.data?.json() ?? {}
-  event.waitUntil(
-    self.registration.showNotification(data.title ?? '草プロジェクト', {
-      body: data.body ?? '',
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-64x64.png',
-    })
-  )
-})
-
-self.addEventListener('notificationclick', event => {
-  event.notification.close()
-  event.waitUntil(self.clients.openWindow('/'))
-})
