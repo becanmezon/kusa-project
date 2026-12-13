@@ -1,225 +1,347 @@
 # 🌱 草プロジェクト 水やり管理アプリ
 
-バイト仲間で野菜を育てる「草プロジェクト」のための水やり管理Webアプリ。
-誰がいつ水やりしたか、今日・明日の担当は誰かをスマホから確認できます。
+別館のバイト仲間で野菜を育てる「草プロジェクト」の水やり管理Webアプリ。
+誰がいつ水やりしたか、今日・明日の担当は誰かをスマホやPCから確認・記録できます。
 
-## 機能
+- 本番URL: https://kusa-project-6rdu.vercel.app
+- GitHub: https://github.com/becanmezon/kusa-project
+- 水やり記録の始まり: 2026-06-23
 
-- **水やり記録**: 今日の対応状況をワンタップで記録・取り消し
-- **担当自動表示**: シフト表から今日・明日の担当者を自動判定
-- **朝・夜の2枠制**: 2026-10-17 以降は朝・夜の両方を表示・記録・通知（[担当枠のルール](#担当枠のルール朝夜)参照）
-- **リマインド通知**: 17時に当日の夜担当へ、21時に翌日の担当へプッシュ通知（Vercel Cron）
-- **成長ギャラリー**: 野菜の写真をアップ（画像は自動圧縮）
-- **水やり履歴**: 直近2週間の済/未を一覧表示
-- **Realtime同期**: 誰かが記録すると全員の画面に自動反映
-- **PWA対応**: スマホのホーム画面に追加してアプリのように使える
-- **管理者画面** (`/admin`): シフト表の登録・編集（合言葉で保護）
+> **引き継いだ人へ**：まず「[引き継ぎチェックリスト](#引き継ぎチェックリスト)」と「[年度・メンバーが変わったときに直す場所](#年度メンバーが変わったときに直す場所)」を読んでください。
 
 ---
 
-## セットアップ手順
-
-### 1. 必要なもの
-
-- Node.js 18以上（確認: `node --version`）
-- Supabaseのアカウントとプロジェクト（無料プランでOK）
-- Vercelのアカウント（デプロイ用、無料プランでOK）
-
-### 2. リポジトリをクローン
-
-```bash
-git clone <リポジトリURL>
-cd 草プロジェクトアプリ
-npm install
-```
-
-### 3. 環境変数の設定
-
-`.env.example` をコピーして `.env` を作成：
-
-```bash
-cp .env.example .env
-```
-
-`.env` を開いて以下を設定：
-
-```
-VITE_SUPABASE_URL=https://xxxxxxxx.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJ...（anon publicキー）
-VITE_ADMIN_PASSWORD=（管理者の合言葉）
-```
-
-**Supabaseの値の確認場所:**
-1. [supabase.com/dashboard](https://supabase.com/dashboard) → プロジェクト選択
-2. Settings（左下歯車）→ API
-3. 「Project URL」と「anon public」をコピー
-
-### 4. Supabaseのテーブル構成
-
-以下のテーブルが必要です（RLS有効・anonキーで読み書き可）：
-
-```sql
--- 水やり記録
-create table waterings (
-  id uuid default gen_random_uuid() primary key,
-  date date unique not null,
-  by_name text not null,
-  note text,
-  created_at timestamptz default now()
-);
-
--- シフト表
-create table shifts (
-  id uuid default gen_random_uuid() primary key,
-  date date unique not null,
-  names text[] not null,
-  created_at timestamptz default now()
-);
-
--- 野菜写真
-create table vegetables (
-  id uuid default gen_random_uuid() primary key,
-  name text not null,
-  by_name text not null,
-  note text,
-  image_path text not null,
-  day date not null,
-  created_at timestamptz default now()
-);
-```
-
-Storageバケット `veg-photos`（public）も必要です。
-
-### 5. Realtime の有効化
-
-Supabase管理画面 → Database → Replication → supabase_realtime に
-`waterings` と `vegetables` テーブルを追加してください。
-
-### 6. ローカル起動
-
-```bash
-npm run dev
-```
-
-ブラウザで `http://localhost:5173` を開きます。
+## 目次
+1. [全体の仕組み](#全体の仕組み)
+2. [画面とURL](#画面とurl)
+3. [隠しコマンド](#隠しコマンド)
+4. [水やりのルール（朝／夜）](#水やりのルール朝夜)
+5. [シフトの自動取り込み（Apps Script）](#シフトの自動取り込みapps-script)
+6. [データベース（Supabase）](#データベースsupabase)
+7. [フォルダ構成](#フォルダ構成)
+8. [開発の始め方](#開発の始め方)
+9. [デプロイ](#デプロイ)
+10. [日付を指定して確認する](#日付を指定して確認する)
+11. [使っていない機能・残骸](#使っていない機能残骸)
+12. [年度・メンバーが変わったときに直す場所](#年度メンバーが変わったときに直す場所)
+13. [引き継ぎチェックリスト](#引き継ぎチェックリスト)
 
 ---
 
-## 担当枠のルール（朝／夜）
+## 全体の仕組み
 
-「その日が朝だけなのか、朝＋夜の2枠なのか」の判定は
-**`src/lib/wateringRule.ts` の1か所だけ**にまとめてあります。
+```
+ 別館シフト表(スプシ)
+        │ コピー
+        ▼
+「草プロ転送用シフト」(スプシ)
+        │ Apps Script: gas/shift-sync.gs（1時間ごと＋アプリの「更新」ボタン）
+        ▼
+ ┌──────────── Supabase ────────────┐
+ │ PostgreSQL（記録・シフト・投稿など）│
+ │ Storage（投稿の写真 veg-photos）   │
+ │ Realtime（誰かの記録を全員に反映） │
+ └────────────────────────────────┘
+        ▲ 読み書き（anonキー）
+        │
+ Webアプリ（React + Vite, PWA）── Vercel で公開
+```
+
+| 役割 | 使っているもの |
+|------|----------------|
+| 画面 | React 19 + Vite + TypeScript、Tailwind CSS v4、lucide-react |
+| データ | Supabase（PostgreSQL / Storage / Realtime） |
+| 公開 | Vercel（GitHub の main に push すると自動デプロイ） |
+| シフト連携 | Google Apps Script（`gas/shift-sync.gs`） |
+| スマホアプリ化 | vite-plugin-pwa（Workbox）。ホーム画面に追加できる・オフラインでも開ける |
+| ログイン | なし。最初に名前を選び、端末の localStorage（`kusa_user_name`）に保存するだけ |
+| 管理画面の保護 | 環境変数の合言葉（`VITE_ADMIN_PASSWORD`）による簡易ログイン |
+
+### 速さ・オフラインの工夫
+- **最初の表示を軽くする**：「今日」の表示と水やり記録は `src/lib/rest.ts`（fetch で Supabase REST API を直接呼ぶ）を使い、重い supabase-js はリアルタイム更新・画像アップロード・Wの操作などで必要になってから読み込む（`src/lib/supabase.ts` の `getSupabase()`）。他の画面も開いたときに読み込む（`src/App.tsx` の `lazy`）。
+- **オフライン記録**：電波がないときの「水やりした／雨だった／取り消し」は IndexedDB の送信待ちリストにためて、つながったら送る（`src/lib/outbox.ts`、Service Worker の Background Sync）。同じ日・枠の操作は最後の1つだけ送る。
+- **キャッシュ**（`src/sw.ts`）：データは Network First（4秒で諦めて前回の結果を表示）、写真は Cache First、アプリ本体はプリキャッシュ。
+- **古いキャッシュ対策**：存在しないページに来たら1回だけ最新版を取り直して再読み込み（`src/pages/RouteError.tsx`）。
+
+---
+
+## 画面とURL
+
+| URL | 画面 | 説明 |
+|-----|------|------|
+| `/` | メイン画面 | 3つのタブ。PCでは「今日」と「履歴」を2列表示 |
+| `/?tab=w` | W（ささやき） | 写真付きの投稿・リアクション・返信。本人は編集可（1000文字まで、画像は貼り付けも可） |
+| `/` | 今日 | 今日の水やりの記録（水やりした／雨だった／取り消し）、明日の担当、Wの最新投稿（PC） |
+| `/?tab=history` | 履歴 | 1週間先の担当予定〜過去の記録（2026-06-23 まで遡れる）。「月のまとめ」への入口あり |
+| `/summary` | 月のまとめ | 達成率・Wの人気投稿・野菜キャッチの記録。`/summary?month=2026-11` で月指定（指定なしは先月） |
+| `/story` | 2026 ふりかえり | スクロール演出の年末ふりかえり。12/9以降、各自に1回だけ自動で表示（`story_views` に記録） |
+| `/catch` | 野菜キャッチ | PC向けゲーム。今日記録した本人に入口が出る（PCのみ）。ランキングは `catch_scores` |
+| `/march` | めばえ大行進 | 試作ゲーム（入口なし、URL直打ち） |
+| `/display` | 展示モード | 別館に常設のiPhone用。15時より前は朝、以降は夜を表示（今は朝のみなので常に朝）。30秒ごとに更新 |
+| `/admin` | 管理画面 | シフトの手動登録・編集（合言葉が必要）。普段はスプシ連携で自動反映されるので補正用 |
+| `/classic` | 旧デザイン | 2026-11-17 までの見た目（`src/classic/`） |
+
+---
+
+## 隠しコマンド
+
+メイン画面のタブを **2秒以内に5回連続** タップすると移動します（`src/pages/MemberPage.tsx`）。
+
+| タブ | 行き先 |
+|------|--------|
+| 履歴 | `/display`（展示モード） |
+| W | `/story`（ふりかえり） |
+| 今日 | 新デザイン ⇄ 旧デザイン（`/classic`）の切り替え |
+
+---
+
+## 水やりのルール（朝／夜）
+
+「その日が朝だけか、朝＋夜の2枠か」は **`src/lib/wateringRule.ts` の1か所だけ** で決めています。
 
 | 期間 | 担当枠 |
 |------|--------|
 | 〜2026-06-30 | 朝のみ |
-| 2026-07-01 〜 2026-09-30 | 朝・夜（当時の夏ルール） |
-| 2026-10-01 〜 2026-10-16 | 朝のみ |
-| **2026-10-17 以降** | **朝・夜（期限なし）** |
+| 2026-07-01 〜 09-30 | 朝・夜 |
+| 2026-10-01 〜 10-16 | 朝のみ |
+| 2026-10-17 〜 11-16 | 朝・夜 |
+| **2026-11-17 以降** | **朝のみ（期限なし）** |
 
-この判定を使っている箇所:
+ルールを変えるときは `DUAL_SLOT_START_DATE` / `DUAL_SLOT_END_DATE` と `isDualSlotDate()` を直せば、今日・明日・履歴・展示モード・月のまとめ・ふりかえりすべてに反映されます。過去の日は当時のルールで表示されます。
 
-- 今日の水やり画面（朝・夜2枠の表示と記録）／明日の担当表示 … `src/components/TodayWatering.tsx`
-- 履歴タブ（未来の担当予定・過去の実績の朝夜表示） … `src/components/WateringHistory.tsx`
-- 展示モード `/display` の朝夜切り替え … `src/pages/DisplayPage.tsx`
-- リマインド通知（17時の夜担当／前日21時） … `server/reminder.ts`
+> ⚠️ `gas/mail-notify.gs`（停止中）は独自に同じ判定を持っています。再開するときはこちらも合わせて直してください（今は「10/17以降ずっと夜あり」のままで古い）。
 
-**ルールを変えたいとき**は `src/lib/wateringRule.ts` の `DUAL_SLOT_START_DATE`（適用開始日）
-だけを書き換えれば、上記すべてに反映されます。過去の実績表示も日付ごとに判定されるため、
-切り替え前の日は当時のルールのまま表示されます。
+---
 
-### 日付を指定して確認する
+## シフトの自動取り込み（Apps Script）
 
-URLに `?testdate=YYYY-MM-DD` を付けると、その日を「今日」として表示を確認できます。
+`gas/shift-sync.gs` を Google Apps Script に貼って動かしています（リポジトリのファイルは控え。**実際に動いているのは Apps Script 側**なので、直したら両方を更新すること）。
+実行アカウントは現管理者の個人 Google アカウントです（アドレスは本人に確認。このリポジトリは公開なので書いていません）。
+
+### 「草プロ転送用シフト」スプレッドシートの形
+
+https://docs.google.com/spreadsheets/d/1_-RvDGJxyyIflvK3ZasgGC6dO0sm2sRbIGAsAnOHCfE/edit
+
+| シート | 中身 |
+|--------|------|
+| 元データ | `E2` に**その月の別館シフト表のURL**を貼ると、その下に自動で別館シフト表と同じカレンダー形式（週ごとに日付の行＋①②③の3行、各コマ2人）で1か月分が入る |
+| シフト | 元データを横1列に並べ直したもの。**Apps Script が読むのはこのシート**。1行目＝日付（`12/01` 形式、年なし）、2〜4行目＝①②③、各日付の右2列＝担当者2人（H列から） |
+| メンション | 使っていない（無視してよい） |
+
+コマの時間（別館の時間割）：①08:30〜12:45、②12:45〜17:00、③17:00〜21:30
+
+**月が変わったらやること**：元データの `E2` に新しい月の別館シフト表のURLを貼る → シフトシートに反映されたら、1時間以内（またはアプリの「更新」ボタン）でアプリに出る。
+
+> 年はシートにないので、Apps Script が実行日から推定します（12月に1月分を読むと翌年扱い）。前の月の日付が残っていても、同じ日付は上書きされるだけです。
+
+- 読み込み元：スプレッドシート「草プロ転送用シフト」の「シフト」シート（ID はファイル冒頭の `SOURCE_SPREADSHEET_ID`）
+- 読み方：1行目に日付、2〜4行目が ①②③ コマ、日付の右2列が担当者
+  - **①コマ＝朝担当**、**②コマ＝夜担当**（2026-10-23 までは③コマが夜）
+- 書き込み先：Supabase の `shifts`（`morning_names` / `evening_names`）
+- 草プロのメンバーではない人は担当から除外：`NON_MEMBERS`（沼田・今川・香川・樋口・宮本・キム）
+- 表記ゆれの統一：`NAME_FIX`（柿崎 → 柿﨑）
+- 実行タイミング：
+  - 1時間ごと（`setupTrigger()` を1回実行して登録）
+  - アプリの「更新」ボタン → ウェブアプリとして公開した `doGet()` を呼ぶ（URL は `src/lib/shiftSync.ts` に既定値、`VITE_SHIFT_SYNC_URL` で上書き可）
+- 初回設定：スクリプトプロパティに `SUPABASE_URL` と `SUPABASE_ANON_KEY` を登録
+
+---
+
+## データベース（Supabase）
+
+すべて RLS 有効・anon キーで読み書きできる前提です（ログインなし）。
+下の SQL は 2026-12 時点の実際の列をもとに書いた **参考** です。作り直すときは Supabase の Table Editor で実物を確認してください。
+
+```sql
+-- 水やり記録（日付×枠で1件）
+create table waterings (
+  id uuid primary key default gen_random_uuid(),
+  date date not null,
+  slot text not null default 'morning',      -- 'morning' | 'evening'
+  status text not null default 'watered',    -- 'watered' | 'rain'
+  by_name text not null,                     -- 2人なら「中田・礼」のように・区切り
+  note text,
+  created_at timestamptz default now(),
+  unique (date, slot)
+);
+
+-- シフト（スプシから自動反映。日付で1件）
+create table shifts (
+  id uuid primary key default gen_random_uuid(),
+  date date unique not null,
+  morning_names text[] not null default '{}',
+  evening_names text[] not null default '{}',
+  names text[],                              -- 昔の列（今は使っていない）
+  created_at timestamptz default now()
+);
+
+-- W の投稿
+create table posts (
+  id uuid primary key default gen_random_uuid(),
+  body text not null,
+  image_paths text[] not null default '{}',  -- veg-photos 内のパス
+  by_name text not null,
+  edited_at timestamptz,                     -- 編集したら入る
+  created_at timestamptz default now()
+);
+
+-- W のリアクション（emoji には絵文字キーが入る。表示は src/components/illust/reactionMeta.ts）
+create table reactions (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid references posts(id) on delete cascade,
+  emoji text not null,
+  by_name text not null,
+  created_at timestamptz default now()
+);
+
+-- W の返信
+create table replies (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid references posts(id) on delete cascade,
+  body text not null,
+  by_name text not null,
+  created_at timestamptz default now()
+);
+
+-- 野菜キャッチのスコア（1プレイ1行）
+create table catch_scores (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  score integer not null,
+  created_at timestamptz default now()
+);
+
+-- ふりかえりを見た人（1人1行）
+create table story_views (
+  name text primary key,
+  seen_at timestamptz default now()
+);
+```
+
+- Storage：バケット `veg-photos`（public）。投稿の写真は `posts/{年}/…jpg`。アップロード前に長辺900px・JPEG品質0.8に圧縮。
+- Realtime：`waterings` / `shifts` / `posts` / `reactions` / `replies` を Database → Replication の `supabase_realtime` に追加しておく。
+- 使っていないテーブル：`push_subscriptions`（通知用・0件）、`vegetables`（旧ギャラリー・0件）、`likes`（旧いいね）。
+
+---
+
+## フォルダ構成
 
 ```
-/?testdate=2026-10-17           # 今日の画面: 朝・夜の2枠が出る
-/?testdate=2026-10-16           # 今日は朝のみ・明日の担当は朝夜どちらも出る
-/?tab=history&testdate=2026-10-17
-/display?testdate=2026-10-17    # 展示モード（日付のみ上書き・時刻は実時計）
-```
-
-> ⚠️ `?testdate=` を付けたまま「水やりした」を押すと、その日付の記録としてDBに保存されます。
-> 表示の確認だけしたいときは記録ボタンを押さないでください。
-
-リマインド通知は送信せずに送信内容だけ確認できます（`dry=1`）。
-
-```
-/api/reminder/evening?dry=1&testdate=2026-10-17    # その日の夜担当あてに何が送られるか
-/api/reminder/tomorrow?dry=1&testdate=2026-10-16   # 翌日(10/17)の担当あてに何が送られるか
+api/ server/        Vercel のサーバー処理（プッシュ通知。今は使っていない → 下記）
+gas/
+  shift-sync.gs     シフト自動取り込み（稼働中）
+  mail-notify.gs    水やり未完了メール（停止中）
+public/             アイコンなど
+src/
+  App.tsx           ルーティング
+  sw.ts             Service Worker（キャッシュ・オフライン送信）
+  index.css         Tailwind の色（leaf / soil など）と共通スタイル
+  pages/
+    MemberPage.tsx  メイン画面（タブ・データ取得・リアルタイム・隠しコマンド）
+    SummaryPage / StoryPage / CatchPage / MarchPage / DisplayPage / AdminPage / RouteError
+  components/
+    TodayWatering   今日のカード
+    WateringHistory 履歴
+    PostTimeline    W
+    LatestPosts     Wの最新投稿（PCの今日画面）
+    WeeklyShiftEditor 管理画面のシフト編集
+    NameModal       名前の選択
+    illust/         手描き風イラスト（SVG・アニメーション）
+  classic/          旧デザイン一式（/classic）
+  lib/
+    wateringRule.ts 朝／夜のルール（唯一の判定場所）
+    db.ts           データベース操作のまとめ
+    rest.ts         軽い REST 呼び出し
+    supabase.ts     supabase-js の遅延読み込み
+    outbox.ts       オフライン送信待ちリスト
+    shiftSync.ts    「更新」ボタンのシフト取り込み
+    monthlySummary.ts 月のまとめの集計
+    catchGame.ts / marchGame.ts ゲーム本体
+    members.ts      名前の候補
+    utils.ts        日付（?testdate 対応）・画像圧縮
 ```
 
 ---
 
-## リマインド通知（Vercel Cron）
+## 開発の始め方
 
-| 配信時刻 (JST) | エンドポイント | 内容 |
-|----------------|----------------|------|
-| 毎日 17:00 | `/api/reminder/evening` | その日の**夜担当**へリマインド（朝のみの日・すでに記録済みの日は送らない） |
-| 毎日 21:00 | `/api/reminder/tomorrow` | **翌日の担当**へリマインド（翌日が2枠制なら夜担当も対象。朝夜兼任の人には1通にまとめて送信） |
+必要なもの：Node.js 18 以上、Supabase / Vercel / GitHub へのアクセス権。
 
-スケジュールは `vercel.json` の `crons` で定義しています（VercelのCronはUTC基準なので
-`0 8 * * *` = 17:00 JST、`0 12 * * *` = 21:00 JST）。
+```bash
+git clone https://github.com/becanmezon/kusa-project.git
+cd kusa-project
+npm install
+cp .env.example .env   # 値を埋める（下の表）
+npm run dev            # http://localhost:5173
+```
 
-通知先は `push_subscriptions` テーブル（`user_name` / `endpoint` / `subscription`）から
-担当者の名前で引きます。購読が無効（410/404）になった端末は自動削除されます。
+| 変数名 | 説明 | 必須 |
+|--------|------|------|
+| `VITE_SUPABASE_URL` | Supabase の Project URL（Settings → API） | ✅ |
+| `VITE_SUPABASE_ANON_KEY` | Supabase の anon public キー | ✅ |
+| `VITE_ADMIN_PASSWORD` | `/admin` の合言葉 | ✅ |
+| `VITE_SHIFT_SYNC_URL` | シフト取り込み Apps Script の URL（未設定ならコード内の既定値） | 任意 |
 
-> 📱 通知を受け取るには各メンバーが通知をオンにして購読を登録する必要があります。
-> 購読UI（`src/components/NotificationToggle.tsx`）は現在どの画面にも配置されていないため、
-> 使うときはメンバー画面に戻してください。
+> ⚠️ `.env` は Git にコミットしない（`.gitignore` 済み）。
+> ⚠️ `VITE_` で始まる値はブラウザに配られる JS に入るため、誰でも見ようと思えば見られます（合言葉も含む）。本当の秘密は入れないこと。
 
----
-
-## 環境変数の説明
-
-| 変数名 | 説明 | 例 |
-|--------|------|----|
-| `VITE_SUPABASE_URL` | SupabaseプロジェクトのURL | `https://xxxx.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | Supabaseのanon publicキー | `eyJ...` または `sb_publishable_...` |
-| `VITE_ADMIN_PASSWORD` | 管理者画面の合言葉 | `midori2024` など |
-| `VITE_VAPID_PUBLIC_KEY` | Webプッシュの公開鍵 | `BInc...` |
-| `VAPID_PRIVATE_KEY` | Webプッシュの秘密鍵（サーバーのみ） | `k3Jd...` |
-| `VAPID_SUBJECT` | VAPIDの連絡先 | `mailto:you@example.com` |
-| `CRON_SECRET` | リマインドAPIの保護（任意）。設定するとVercel Cron以外から送信できなくなる | 任意の長い文字列 |
-
-> ⚠️ `.env` はGitにコミットしないでください（`.gitignore` で除外済み）
+その他のコマンド：`npm run build`（型チェック＋ビルド）、`npm run lint`、`npm run preview`。
 
 ---
 
-## デプロイ手順（Vercel）
+## デプロイ
 
-1. GitHubにリポジトリを作成してプッシュ
-2. [vercel.com](https://vercel.com) → 「New Project」→ GitHubリポジトリを選択
-3. **「Environment Variables」に以下を追加：**
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-   - `VITE_ADMIN_PASSWORD`
-   - `VITE_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`（リマインド通知を使う場合）
-   - `CRON_SECRET`（任意・リマインドAPIを外部から叩かれないようにする）
-4. 「Deploy」をクリック → 数分でURLが発行される
-
-以降はGitHubにプッシュするたびに自動デプロイされます。
-リマインド通知のスケジュール（`vercel.json` の `crons`）はデプロイ時に自動登録され、
-Vercelの Project → Settings → Cron Jobs で実行状況を確認できます。
+- GitHub の `main` に push すると Vercel が自動でビルド・公開します。
+- 環境変数は Vercel の Project → Settings → Environment Variables に、上の表と同じものを設定。変えたら再デプロイが必要。
+- `vercel.json`：SPA のため全パスを `index.html` へリライト（`/api/*` を除く）。
 
 ---
 
-## 画面構成
+## 日付を指定して確認する
 
-| URL | 画面 | 説明 |
-|-----|------|------|
-| `/` | メンバー画面 | 水やり記録・写真・履歴 |
-| `/admin` | 管理者画面 | シフト登録・編集（合言葉必要） |
-| `/display` | 展示ディスプレイ画面 | 別館常設iPhone用。水やり状態を全画面表示・記録（30秒ごとに自動更新） |
+URL に `?testdate=YYYY-MM-DD` を付けると、その日を「今日」として表示します（どの画面でも可）。
 
-どの画面も `?testdate=YYYY-MM-DD` で日付を上書きして確認できます。
+```
+/?testdate=2026-11-10                 # 朝・夜2枠だった頃の表示
+/?tab=history&testdate=2026-11-17
+/display?testdate=2026-11-10          # 日付のみ上書き・時刻は実時計
+```
 
-## 技術スタック
+> ⚠️ `?testdate=` を付けたまま記録ボタンを押すと、その日付の記録として本番DBに保存されます。
 
-- **フロントエンド**: React 19 + Vite + TypeScript
-- **スタイリング**: Tailwind CSS v4
-- **バックエンド/DB**: Supabase（PostgreSQL + Storage + Realtime）
-- **認証**: なし（URLを知っている人全員がメンバー画面を使える）
-- **管理者認証**: 環境変数の合言葉による簡易ログイン
-- **PWA**: vite-plugin-pwa（Workbox）
-- **デプロイ**: Vercel
+---
+
+## 使っていない機能・残骸
+
+| もの | 状態 |
+|------|------|
+| プッシュ通知（`api/`、`server/`、`src/lib/push.ts`、`NotificationToggle.tsx`、`vercel.json` の `crons`、`sw.ts` の push 受信） | 通知をオンにするボタンが画面になく、購読0件。使わない方針。Vercel の Cron（17時・21時）は空振りで動いている |
+| `gas/mail-notify.gs` | 停止中（朝11時・夜20時に未記録ならメール。kusapurobekan@gmail.com で実行していた） |
+| `VegetableGallery.tsx`、`mock.ts`、`db.ts` の vegetables 関数 | どこからも使われていない |
+| `/march` | 試作 |
+
+---
+
+## 年度・メンバーが変わったときに直す場所
+
+| 何が変わる | 直す場所 |
+|------------|----------|
+| メンバーの追加・卒業 | `src/lib/members.ts`（名前の候補）、`gas/shift-sync.gs` の `NON_MEMBERS`（草プロ外の人） |
+| 運営の人 | `src/pages/StoryPage.tsx` の `STAFF`（ふりかえりのランキングから外す） |
+| 朝／夜のルール | `src/lib/wateringRule.ts` |
+| シフト表の形・コマの意味 | `gas/shift-sync.gs`（直したら Apps Script 側にも貼る） |
+| 年末のふりかえり | `src/pages/StoryPage.tsx` は 2026 年用に書かれている（タイトル・集計期間）。翌年使うなら年と内容を見直し、`story_views` を空にする（1人1回の記録がリセットされる）。`src/lib/db.ts` の `STORY_FROM_DATE` も |
+
+---
+
+## 引き継ぎチェックリスト
+
+- [ ] GitHub リポジトリ `becanmezon/kusa-project` への招待（または譲渡）
+- [ ] Vercel プロジェクトへの招待（環境変数の確認）
+- [ ] Supabase プロジェクトへの招待
+- [ ] Apps Script（シフト取り込み）を動かしている Google アカウント：現管理者の個人Gmail。引き継ぎ時は、新しい担当者のアカウントでスクリプトを作り直す（`gas/shift-sync.gs` を貼る → スクリプトプロパティ設定 → `setupTrigger()` 実行 → ウェブアプリとして公開し、URLを Vercel の `VITE_SHIFT_SYNC_URL` に設定）。古いアカウント側のトリガーは止める
+- [ ] 「草プロ転送用シフト」スプレッドシートの編集権限（オーナー移譲 or コピー。コピーした場合は `gas/shift-sync.gs` の `SOURCE_SPREADSHEET_ID` を新しいIDに変える）
+- [ ] 毎月、元データの `E2` に新しい月の別館シフト表のURLを貼る運用の引き継ぎ
+- [ ] kusapurobekan@gmail.com のアカウント情報（メール通知を再開する場合）
+- [ ] 管理画面の合言葉
+- [ ] 別館の展示用iPhoneで `/display` を開いたままにしておく運用
