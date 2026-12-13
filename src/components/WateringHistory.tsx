@@ -131,22 +131,13 @@ function RecordLine({ slot, showSlot, watering, pending }: {
   )
 }
 
-/** 右端の天気の列：過去と今日は降水量（目安）、未来は降水確率 */
-function WeatherCell({ weather, date, future }: { weather: Weather; date: string; future: boolean }) {
-  const day = weather.days[date]
-  if (!day) return <span />
-  if (future) {
-    const prob = day.prob ?? 0
-    return (
-      <span className={`leading-6 text-xs tabular-nums text-right whitespace-nowrap ${prob >= 50 ? 'font-bold text-[#2f6fa3]' : 'text-soil-400'}`} title="降水確率">
-        {prob}%
-      </span>
-    )
-  }
-  const mm = Math.round(day.precip * 10) / 10
+/** 右端の天気の列：今日とこれからの日の降水確率（過去の日は出さない） */
+function WeatherCell({ weather, date }: { weather: Weather; date: string }) {
+  const prob = weather.days[date]?.prob
+  if (prob == null) return <span />
   return (
-    <span className={`leading-6 text-xs tabular-nums text-right whitespace-nowrap ${mm >= 1 ? 'font-bold text-[#2f6fa3]' : 'text-soil-400'}`} title="降水量（目安）">
-      {mm}mm
+    <span className={`leading-6 text-xs tabular-nums text-right whitespace-nowrap ${prob >= 50 ? 'font-bold text-[#2f6fa3]' : 'text-soil-400'}`} title="降水確率">
+      {prob}%
     </span>
   )
 }
@@ -235,7 +226,7 @@ export function WateringHistory({ history, shifts, userName, onVolunteer, onCanc
         <span className="flex items-center gap-1"><DoneMark size={16} /> 水やり済み</span>
         <span className="flex items-center gap-1"><RainCloudIcon size={18} /> 雨</span>
         <span className="flex items-center gap-1"><MissMark size={16} /> 記録なし</span>
-        {weather && <span className="ml-auto font-normal text-soil-500">右端：降水量の目安／先の日は降水確率</span>}
+        {weather && <span className="ml-auto font-normal text-soil-500">右端：降水確率</span>}
       </div>
       <ul className={fill ? 'flex-1 min-h-0 overflow-y-auto' : ''}>
         {dates.map(date => {
@@ -257,7 +248,7 @@ export function WateringHistory({ history, shifts, userName, onVolunteer, onCanc
                   <PlanLine slot="morning" showSlot={dual} {...planProps} />
                   {dual && <PlanLine slot="evening" showSlot {...planProps} />}
                 </div>
-                {weather && <WeatherCell weather={weather} date={date} future />}
+                {weather && <WeatherCell weather={weather} date={date} />}
               </li>
             )
           }
@@ -278,7 +269,7 @@ export function WateringHistory({ history, shifts, userName, onVolunteer, onCanc
                 <RecordLine slot="morning" showSlot={dual} watering={morning} pending={isToday} />
                 {dual && <RecordLine slot="evening" showSlot watering={evening} pending={isToday} />}
               </div>
-              {weather && <WeatherCell weather={weather} date={date} future={false} />}
+              {weather && (isToday ? <WeatherCell weather={weather} date={date} /> : <span />)}
             </li>
           )
         })}

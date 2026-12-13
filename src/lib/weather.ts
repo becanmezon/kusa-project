@@ -7,8 +7,8 @@ import { useEffect, useState } from 'react'
 /** 同志社大学 京田辺キャンパス（〒610-0321） */
 export const WEATHER_LOCATION = { name: '京田辺キャンパス', latitude: 34.806, longitude: 135.768 }
 
-/** 過去何日分の降水量を取るか（Open-Meteo の上限は 92） */
-const PAST_DAYS = 92
+/** 過去何日分を取るか（「何日雨が降っていないか」を数えるのに使う） */
+const PAST_DAYS = 31
 /** 何日先まで取るか（履歴の「1週間先」まで出せるように） */
 const FORECAST_DAYS = 8
 /** これ以上なら「雨の日」として「雨だった」ボタンを目立たせる */
