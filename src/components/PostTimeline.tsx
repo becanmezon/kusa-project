@@ -5,7 +5,7 @@ import { ReactionIcon } from './illust/Illust'
 import { timeLabel } from '../lib/timeLabel'
 import { LazyImage } from './LazyImage'
 import { REACTION_KEYS, ALL_REACTION_KEYS, STAMP_KEYS, isStamp, reactionLabel } from './illust/reactionMeta'
-import { usePerfectNames, usePostRanks } from '../lib/perfect'
+import { usePerfectNames, usePostRanks, useCatchRanks } from '../lib/perfect'
 import type { Post, Reaction, Reply } from '../types'
 
 const MAX_IMAGES = 4
@@ -275,9 +275,13 @@ function ReactionBar({ postId, reactions, userName, onReact }: {
   // 肩書きスタンプ：自分が持っている肩書きのスタンプだけ押せる
   const perfect = usePerfectNames()
   const ranks = usePostRanks()
+  const catchRanks = useCatchRanks()
   const myRank = ranks.get(userName)
+  const myCrown = catchRanks.get(userName)
   const myStamps = STAMP_KEYS.filter(k =>
-    (k === 'stamp:100' && perfect.has(userName)) || (myRank !== undefined && k === `stamp:w${myRank}`))
+    (k === 'stamp:100' && perfect.has(userName)) ||
+    (myRank !== undefined && k === `stamp:w${myRank}`) ||
+    (myCrown !== undefined && k === `stamp:c${myCrown}`))
   const canUse = (emoji: string) => !isStamp(emoji) || myStamps.includes(emoji)
 
   // 絵文字ごとに「最初に押された created_at」を求め、その昇順で並べる（肩書きスタンプも全員に見える）

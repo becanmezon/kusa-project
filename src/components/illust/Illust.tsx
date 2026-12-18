@@ -416,6 +416,8 @@ const STAMP_W: Record<string, { fill: string; text: string; label: string }> = {
   'stamp:w3': { fill: '#dcefc2', text: '#2e2924', label: 'W3' },
 }
 
+const STAMP_CROWN: Record<string, string> = { 'stamp:c1': '#f6c445', 'stamp:c2': '#d6dde3', 'stamp:c3': '#e3a874' }
+
 function StampIcon({ name, size, className }: { name: string; size: number; className?: string }) {
   if (name === 'stamp:100') {
     return (
@@ -424,6 +426,20 @@ function StampIcon({ name, size, className }: { name: string; size: number; clas
         <circle cx="60" cy="60" r="52" fill="#f6c445" stroke={INK} strokeWidth="8" />
         <circle cx="60" cy="60" r="40" fill="none" stroke="#d99a1e" strokeWidth="4" strokeDasharray="1 9" strokeLinecap="round" />
         <text x="60" y="77" textAnchor="middle" fontFamily="'Zen Maru Gothic', sans-serif" fontWeight="900" fontSize="44" fill={INK}>100</text>
+      </svg>
+    )
+  }
+  const crown = STAMP_CROWN[name]
+  if (crown) {
+    return (
+      <svg width={Math.round(size * 1.2)} height={size} viewBox="0 0 120 100" className={className} role="img" aria-label={STAMP_LABELS[name]}>
+        <title>{STAMP_LABELS[name]}</title>
+        <path d="M14 82 L8 26 L38 50 L60 14 L82 50 L112 26 L106 82 Z" fill={crown} stroke={INK} strokeWidth="7" strokeLinejoin="round" />
+        <path d="M14 82 H106" stroke={INK} strokeWidth="7" strokeLinecap="round" />
+        <circle cx="8" cy="24" r="6" fill={crown} stroke={INK} strokeWidth="5" />
+        <circle cx="60" cy="12" r="6" fill={crown} stroke={INK} strokeWidth="5" />
+        <circle cx="112" cy="24" r="6" fill={crown} stroke={INK} strokeWidth="5" />
+        <circle cx="60" cy="62" r="7" fill={INK} />
       </svg>
     )
   }

@@ -109,3 +109,40 @@ export function usePostRanks(): Map<string, number> {
   }, [])
   return ranks
 }
+
+// ─── 野菜キャッチ王冠（自己ベストの上位3人。運営は除く） ──────────────
+// 1人につき最高点で並べ、同点は先に出した人が上（ゲーム内のランキングと同じ）。
+
+let catchCache: Promise<Map<string, number>> | null = null
+
+function loadCatchRanks(): Promise<Map<string, number>> {
+  if (!catchCache) {
+    catchCache = Promise.all([
+      restSelect<{ name: string; score: number }>('catch_scores', [['order', 'score.desc,created_at.asc'], ['limit', '500']]),
+      fetchMembers(),
+    ])
+      .then(([rows, members]) => {
+        const staff = new Set(members.filter(m => m.is_staff).map(m => m.name))
+        const ranks = new Map<string, number>()
+        for (const r of rows) {
+          if (staff.has(r.name) || ranks.has(r.name)) continue
+          ranks.set(r.name, ranks.size + 1)
+          if (ranks.size >= 3) break
+        }
+        return ranks
+      })
+      .catch(e => { console.warn('[catch ranks]', e); catchCache = null; return new Map<string, number>() })
+  }
+  return catchCache
+}
+
+/** 野菜キャッチの順位（名前→1〜3）。読み込み中・失敗時は空 */
+export function useCatchRanks(): Map<string, number> {
+  const [ranks, setRanks] = useState<Map<string, number>>(new Map())
+  useEffect(() => {
+    let cancelled = false
+    loadCatchRanks().then(r => { if (!cancelled) setRanks(r) })
+    return () => { cancelled = true }
+  }, [])
+  return ranks
+}

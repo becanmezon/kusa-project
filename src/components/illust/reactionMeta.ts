@@ -14,13 +14,16 @@ export const REACTION_KEYS = Object.keys(REACTION_LABELS)
 
 /**
  * 肩書きスタンプ：肩書きを持っている人だけが押せるリアクション（表示は全員に見える）。
- * stamp:100 = 水やり100%の人、stamp:w1〜w3 = W投稿賞のその順位の人。
+ * stamp:100 = 水やり100%の人、stamp:w1〜w3 = W投稿賞のその順位の人、stamp:c1〜c3 = 野菜キャッチのその順位の人。
  */
 export const STAMP_LABELS: Record<string, string> = {
   'stamp:100': '100%スタンプ',
   'stamp:w1': 'W1スタンプ',
   'stamp:w2': 'W2スタンプ',
   'stamp:w3': 'W3スタンプ',
+  'stamp:c1': '金の王冠スタンプ',
+  'stamp:c2': '銀の王冠スタンプ',
+  'stamp:c3': '銅の王冠スタンプ',
 }
 export const STAMP_KEYS = Object.keys(STAMP_LABELS)
 

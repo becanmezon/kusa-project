@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { usePerfectNames, usePostRanks } from '../lib/perfect'
+import { usePerfectNames, usePostRanks, useCatchRanks } from '../lib/perfect'
 
 /** 水やり100%マーク（金の丸に「100」。デザイン案A） */
 export function PerfectBadge({ size = 18 }: { size?: number }) {
@@ -45,15 +45,40 @@ export function PostRankBadge({ rank, size = 18 }: { rank: number; size?: number
   )
 }
 
-/** 名前の後ろに並べるマーク（水やり100%、W投稿賞） */
+/** 野菜キャッチ王冠（1位 金・2位 銀・3位 銅） */
+const CROWN_FILL: Record<number, string> = { 1: '#f6c445', 2: '#d6dde3', 3: '#e3a874' }
+const CROWN_NAME: Record<number, string> = { 1: '金', 2: '銀', 3: '銅' }
+
+export function CrownBadge({ rank, size = 18 }: { rank: number; size?: number }) {
+  return (
+    <svg
+      width={Math.round(size * 1.2)}
+      height={size}
+      viewBox="0 0 120 100"
+      role="img"
+      aria-label={`野菜キャッチ ${rank}位（${CROWN_NAME[rank]}の王冠）`}
+      className="inline-block shrink-0 align-[-0.15em]"
+    >
+      <title>{`野菜キャッチ ${rank}位：自己ベストのランキング`}</title>
+      <path d="M14 82 L8 26 L38 50 L60 14 L82 50 L112 26 L106 82 Z" fill={CROWN_FILL[rank] ?? CROWN_FILL[3]} stroke="#2e2924" strokeWidth="8" strokeLinejoin="round" />
+      <path d="M14 82 H106" stroke="#2e2924" strokeWidth="8" strokeLinecap="round" />
+      <circle cx="60" cy="62" r="7" fill="#2e2924" />
+    </svg>
+  )
+}
+
+/** 名前の後ろに並べるマーク（水やり100%、W投稿賞、野菜キャッチ王冠） */
 function Marks({ name, size }: { name: string; size?: number }) {
   const perfect = usePerfectNames()
   const ranks = usePostRanks()
+  const catchRanks = useCatchRanks()
   const rank = ranks.get(name)
+  const crown = catchRanks.get(name)
   return (
     <>
       {perfect.has(name) && <PerfectBadge size={size} />}
       {rank && <PostRankBadge rank={rank} size={size} />}
+      {crown && <CrownBadge rank={crown} size={size} />}
     </>
   )
 }
