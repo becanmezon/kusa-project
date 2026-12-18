@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { MemberName } from './PerfectBadge'
 import { Feather, Trash2, ImageIcon, X, Plus, MessageCircle, ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 import { ReactionIcon } from './illust/Illust'
 import { timeLabel } from '../lib/timeLabel'
@@ -621,7 +622,7 @@ export function PostTimeline({
                 {/* ヘッダー */}
                 <div className="flex items-start justify-between mb-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-bold text-soil-700 text-sm">{post.by_name}</span>
+                    <span className="font-bold text-soil-700 text-sm"><MemberName name={post.by_name} size={15} /></span>
                     <span className="text-xs text-soil-400">{timeLabel(post.created_at)}</span>
                     {post.edited_at && <span className="text-xs text-soil-300">（編集済み）</span>}
                   </div>
@@ -716,7 +717,7 @@ export function PostTimeline({
                           <li key={reply.id} className="flex gap-2 items-start">
                             <div className="flex-1 bg-soil-50 rounded-xl px-3 py-2">
                               <div className="flex items-baseline gap-1.5 mb-0.5">
-                                <span className="font-bold text-soil-700 text-xs">{reply.by_name}</span>
+                                <span className="font-bold text-soil-700 text-xs"><MemberName name={reply.by_name} size={13} /></span>
                                 <span className="text-xs text-soil-400">{timeLabel(reply.created_at)}</span>
                               </div>
                               <p className="text-soil-700 text-sm whitespace-pre-wrap leading-relaxed">

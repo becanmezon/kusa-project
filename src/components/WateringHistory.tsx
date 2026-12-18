@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
+import { MemberName, MemberNames } from './PerfectBadge'
 import { Loader2 } from 'lucide-react'
 import { DoneMark, MissMark, TodoMark, RainCloudIcon } from './illust/Illust'
 import { SlotChip } from './SlotChip'
@@ -65,11 +66,11 @@ function PlanLine({ slot, showSlot, shift, date, userName, onVolunteer, onCancel
   return (
     <SlotLine slot={slot} showSlot={showSlot} icon={null}>
       <span className="text-sm text-soil-400">
-        {regular.join('・')}
+        <MemberNames names={regular} size={12} />
         {volunteer && (
           <>
             {regular.length > 0 && '・'}
-            <span className="font-bold text-ink">{volunteer}</span>
+            <span className="font-bold text-ink"><MemberName name={volunteer} size={12} /></span>
             <span className="text-xs">（代わり）</span>
           </>
         )}
@@ -112,7 +113,7 @@ function RecordLine({ slot, showSlot, watering, pending }: {
         showSlot={showSlot}
         icon={rain ? <RainCloudIcon size={22} title="雨" /> : <DoneMark size={19} title="水やり済み" />}
       >
-        <span className="text-sm font-bold">{watering.by_name}</span>
+        <span className="text-sm font-bold"><MemberNames names={watering.by_name} size={12} /></span>
         {watering.note && <p className="text-xs text-soil-500 leading-snug pb-1">「{watering.note}」</p>}
       </SlotLine>
     )
@@ -235,7 +236,7 @@ export function WateringHistory({ history, shifts, userName, onVolunteer, onCanc
           // 未来の担当予定／過去の実績どちらも、その日のルールで朝夜2行か1行かを決める
           const dual     = isDualSlotDate(date)
 
-          const rowGrid = `grid ${weather ? 'grid-cols-[6.5rem_minmax(0,1fr)_3rem]' : 'grid-cols-[6.5rem_minmax(0,1fr)]'} gap-x-4 items-start px-4 lg:px-6`
+          const rowGrid = `grid ${weather ? 'grid-cols-[6.5rem_minmax(0,1fr)_2.5rem]' : 'grid-cols-[6.5rem_minmax(0,1fr)]'} gap-x-3 items-start px-4 lg:px-6`
 
           // ── 未来: 担当予定 ─────────────────────────────
           if (isFuture) {
@@ -278,7 +279,7 @@ export function WateringHistory({ history, shifts, userName, onVolunteer, onCanc
         <li ref={sentinelRef} className="px-4 lg:px-6 py-3 text-center border-t border-ink/10">
           {loadingMore ? (
             <span className="inline-flex items-center gap-1.5 text-xs text-soil-400">
-              <Loader2 size={14} className="animate-spin" />
+              <Loader2 size={12} className="animate-spin" />
               過去の記録を読み込み中...
             </span>
           ) : !hasMore ? (

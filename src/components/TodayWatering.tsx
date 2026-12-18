@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { MemberName, MemberNames } from './PerfectBadge'
 import { useState } from 'react'
 import { Trash2, Gamepad2 } from 'lucide-react'
 import type { Watering, Shift } from '../types'
@@ -27,10 +28,15 @@ interface Props {
   weather?: Weather | null
 }
 
-function shiftNames(shift: Shift | null, slot: 'morning' | 'evening'): string {
+function ShiftNames({ shift, slot }: { shift: Shift | null; slot: 'morning' | 'evening' }) {
   const { regular, volunteer } = slotNames(shift, slot)
-  const names = volunteer ? [...regular, `${volunteer}（代わり）`] : regular
-  return names.length > 0 ? names.join('・') : '担当なし'
+  if (regular.length === 0 && !volunteer) return <>担当なし</>
+  return (
+    <>
+      <MemberNames names={regular} />
+      {volunteer && <>{regular.length > 0 && '・'}<MemberName name={volunteer} />（代わり）</>}
+    </>
+  )
 }
 
 /** 野菜なぞりゲーム（今日「水やりした」人だけ遊べる） */
@@ -107,7 +113,7 @@ function SlotCard({ userName, slot, watering, todayShift, onWater, onRain, onUnd
               <span className="text-ink/70">今日の担当は</span>
               <br className="lg:hidden" />
               <span className="hidden lg:inline"> </span>
-              <span className="font-black">{shiftNames(todayShift, slot)}</span>
+              <span className="font-black"><ShiftNames shift={todayShift} slot={slot} /></span>
               {slotNames(todayShift, slot).regular.length > 0 && !slotNames(todayShift, slot).volunteer && (
                 <span className="text-ink/70"> さん</span>
               )}
@@ -154,7 +160,7 @@ function SlotCard({ userName, slot, watering, todayShift, onWater, onRain, onUnd
           <div className="text-base lg:text-xl leading-relaxed">
             <p>
               {/* スマホは「〜さんが」のあとで改行、PCは1行 */}
-              <span className="font-black">{watering.by_name}</span>
+              <span className="font-black"><MemberNames names={watering.by_name} /></span>
               <span className="text-ink/70"> さんが</span>
               <br className="lg:hidden" />
               <span className="hidden lg:inline"> </span>
@@ -280,12 +286,12 @@ export function TodayWatering({
         <div className="space-y-2 text-base lg:text-xl">
           <div className="flex items-center gap-2">
             <SlotChip slot="morning" />
-            <span className="font-black">{shiftNames(tomorrowShift, 'morning')}</span>
+            <span className="font-black"><ShiftNames shift={tomorrowShift} slot="morning" /></span>
           </div>
           {showTomorrowEvening && (
             <div className="flex items-center gap-2">
               <SlotChip slot="evening" />
-              <span className="font-black">{shiftNames(tomorrowShift, 'evening')}</span>
+              <span className="font-black"><ShiftNames shift={tomorrowShift} slot="evening" /></span>
             </div>
           )}
         </div>
