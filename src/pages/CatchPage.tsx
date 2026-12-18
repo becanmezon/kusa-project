@@ -6,6 +6,12 @@ import { CatchGame, GAME_SECONDS, LIFE_BONUS, VEG_COUNT, W, H, multiplierFor, ty
 import { fetchCatchRanking, submitCatchScore, type CatchRankEntry } from '../lib/db'
 import { getSavedName } from '../lib/utils'
 
+/** マウス速さ：表示の範囲と標準、表示 1 あたりの実際の倍率 */
+const SENS_MIN = 0
+const SENS_MAX = 20
+const SENS_DEFAULT = 10
+const SENS_SCALE = 0.05
+
 const RULES: { sprites: SpriteName[]; text: string }[] = [
   { sprites: ['tomato', 'carrot', 'eggplant'], text: `野菜をキャッチで10点（全部で${VEG_COUNT}個落ちてくる）` },
   { sprites: ['bug'], text: '虫をキャッチするとハートが減る（3回でおしまい・コンボは切れない）' },
@@ -24,14 +30,19 @@ export function CatchPage() {
   // 草プロジェクトで選んでいる名前でランキングに載せる
   const [playerName] = useState(() => getSavedName())
   // プレイ中のマウスの速さ（画面に閉じ込めている間だけ使う）。ブラウザに覚えておく
+  // 表示は 0〜20（標準 10）。実際の倍率は 表示 × 0.05（10 = 0.5 倍）
   const [sens, setSens] = useState(() => {
-    try { const v = Number(localStorage.getItem('catch-mouse-speed2')); return v >= 0.5 && v <= 10 ? v : 4.5 } catch { return 4.5 }
+    try {
+      const raw = localStorage.getItem('catch-mouse-speed3')
+      const v = raw === null ? NaN : Number(raw)
+      return v >= SENS_MIN && v <= SENS_MAX ? v : SENS_DEFAULT
+    } catch { return SENS_DEFAULT }
   })
-  const sensRef = useRef(sens)
+  const sensRef = useRef(sens * SENS_SCALE)
   const changeSens = (d: number) => {
-    const v = Math.round(Math.max(0.5, Math.min(10, sens + d)) * 10) / 10
-    setSens(v); sensRef.current = v
-    try { localStorage.setItem('catch-mouse-speed2', String(v)) } catch { /* 保存できなくても遊べる */ }
+    const v = Math.max(SENS_MIN, Math.min(SENS_MAX, sens + d))
+    setSens(v); sensRef.current = v * SENS_SCALE
+    try { localStorage.setItem('catch-mouse-speed3', String(v)) } catch { /* 保存できなくても遊べる */ }
   }
 
   const loadRanking = () => {
@@ -192,9 +203,9 @@ export function CatchPage() {
             </div>
             <div className="hidden lg:flex items-center gap-1 text-xs font-bold text-soil-600 whitespace-nowrap" title="プレイ中のマウスの速さ">
               マウス速さ
-              <button onClick={() => changeSens(-0.5)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="遅く">−</button>
-              <span className="w-8 text-center tabular-nums">{sens.toFixed(1)}</span>
-              <button onClick={() => changeSens(0.5)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="速く">＋</button>
+              <button onClick={() => changeSens(-1)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="遅く">−</button>
+              <span className="w-8 text-center tabular-nums">{sens}</span>
+              <button onClick={() => changeSens(1)} className="w-6 h-6 rounded-full border-2 border-ink bg-white leading-none" aria-label="速く">＋</button>
             </div>
             {s && (s.phase === 'playing' || s.phase === 'paused') && (
               <button
