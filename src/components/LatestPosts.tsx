@@ -1,5 +1,4 @@
 import { ChevronRight, MessageCircle } from 'lucide-react'
-import { MemberName } from './PerfectBadge'
 import { ReactionIcon } from './illust/Illust'
 import { timeLabel } from '../lib/timeLabel'
 import { LazyImage } from './LazyImage'
@@ -43,7 +42,7 @@ export function LatestPosts({ posts, reactions, replies, getImageUrl, onOpenAll 
       ) : (
         <button onClick={onOpenAll} className="w-full text-left px-4 lg:px-6 pb-4 lg:pb-6 hover:bg-cream/60 transition-colors">
           <div className="flex items-baseline gap-2 mb-2">
-            <span className="font-bold text-soil-700 text-lg"><MemberName name={post.by_name} size={20} /></span>
+            <span className="font-bold text-soil-700 text-lg">{post.by_name}</span>
             <span className="text-sm text-soil-400 tabular-nums">{timeLabel(post.created_at)}</span>
             {post.edited_at && <span className="text-sm text-soil-300">（編集済み）</span>}
           </div>

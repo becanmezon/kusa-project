@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { MemberName, MemberNames } from './PerfectBadge'
 import { useState } from 'react'
 import { Trash2, Gamepad2 } from 'lucide-react'
 import type { Watering, Shift } from '../types'
@@ -33,8 +32,8 @@ function ShiftNames({ shift, slot }: { shift: Shift | null; slot: 'morning' | 'e
   if (regular.length === 0 && !volunteer) return <>担当なし</>
   return (
     <>
-      <MemberNames names={regular} />
-      {volunteer && <>{regular.length > 0 && '・'}<MemberName name={volunteer} />（代わり）</>}
+      {regular.join('・')}
+      {volunteer && <>{regular.length > 0 && '・'}{volunteer}（代わり）</>}
     </>
   )
 }
@@ -160,7 +159,7 @@ function SlotCard({ userName, slot, watering, todayShift, onWater, onRain, onUnd
           <div className="text-base lg:text-xl leading-relaxed">
             <p>
               {/* スマホは「〜さんが」のあとで改行、PCは1行 */}
-              <span className="font-black"><MemberNames names={watering.by_name} /></span>
+              <span className="font-black">{watering.by_name}</span>
               <span className="text-ink/70"> さんが</span>
               <br className="lg:hidden" />
               <span className="hidden lg:inline"> </span>

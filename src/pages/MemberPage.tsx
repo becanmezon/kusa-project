@@ -1,5 +1,4 @@
 import { HISTORY_START_DATE } from '../lib/wateringRule'
-import { MemberName } from '../components/PerfectBadge'
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { LogoSprout, WateringCanIcon } from '../components/illust/Illust'
@@ -618,7 +617,7 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
           aria-label={`記録する人：${userName}（タップで変更）`}
           title="記録する人（押すと変更できます）"
         >
-          <MemberName name={userName} />
+          {userName}
         </button>
         </div>
       </header>

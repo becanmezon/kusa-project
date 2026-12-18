@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MemberNames } from '../components/PerfectBadge'
 import { Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { GardenScene, LogoSprout, SunIcon, MoonIcon, WateringCanIcon, RainCloudIcon, UmbrellaIcon, type SceneState } from '../components/illust/Illust'
@@ -189,7 +188,7 @@ export function DisplayPage() {
           {status !== null && watering && (
             <div className="text-center">
               <p className="text-lg sm:text-2xl">
-                <span className="font-bold"><MemberNames names={watering.by_name} /></span>
+                <span className="font-bold">{watering.by_name}</span>
                 {' さんが'}
                 {/* スマホは「〜さんが」のあとで改行 */}
                 <br className="sm:hidden" />
@@ -204,7 +203,7 @@ export function DisplayPage() {
           {status === null && (
             <>
               <p className="text-lg sm:text-2xl text-ink/70">
-                今日の担当<span className="font-black text-ink ml-3"><MemberNames names={recorderName} /></span>
+                今日の担当<span className="font-black text-ink ml-3">{recorderName}</span>
               </p>
               <div className="w-full grid grid-cols-2 sm:grid-cols-1 gap-3 sm:gap-4 sm:mt-2">
                 <button

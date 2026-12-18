@@ -173,7 +173,7 @@ https://docs.google.com/spreadsheets/d/1_-RvDGJxyyIflvK3ZasgGC6dO0sm2sRbIGAsAnOH
 
 ## 名前の横のマーク
 
-名前が出るところ（今日のカード・あしたの担当・履歴・W の投稿と返信・右上の名前・展示モード）で、名前の後ろに自動でつきます（`src/components/PerfectBadge.tsx`、集計は `src/lib/perfect.ts`）。
+W タブの投稿と返信の名前の後ろに自動でつきます（ほかの画面には出さない）（`src/components/PerfectBadge.tsx`、集計は `src/lib/perfect.ts`）。
 
 | マーク | 条件 |
 |--------|------|

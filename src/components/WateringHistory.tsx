@@ -1,5 +1,4 @@
 import { useRef, useEffect, useState } from 'react'
-import { MemberName, MemberNames } from './PerfectBadge'
 import { Loader2 } from 'lucide-react'
 import { DoneMark, MissMark, TodoMark, RainCloudIcon } from './illust/Illust'
 import { SlotChip } from './SlotChip'
@@ -66,11 +65,11 @@ function PlanLine({ slot, showSlot, shift, date, userName, onVolunteer, onCancel
   return (
     <SlotLine slot={slot} showSlot={showSlot} icon={null}>
       <span className="text-sm text-soil-400">
-        <MemberNames names={regular} size={12} />
+        {regular.join('・')}
         {volunteer && (
           <>
             {regular.length > 0 && '・'}
-            <span className="font-bold text-ink"><MemberName name={volunteer} size={12} /></span>
+            <span className="font-bold text-ink">{volunteer}</span>
             <span className="text-xs">（代わり）</span>
           </>
         )}
@@ -113,7 +112,7 @@ function RecordLine({ slot, showSlot, watering, pending }: {
         showSlot={showSlot}
         icon={rain ? <RainCloudIcon size={22} title="雨" /> : <DoneMark size={19} title="水やり済み" />}
       >
-        <span className="text-sm font-bold"><MemberNames names={watering.by_name} size={12} /></span>
+        <span className="text-sm font-bold">{watering.by_name}</span>
         {watering.note && <p className="text-xs text-soil-500 leading-snug pb-1">「{watering.note}」</p>}
       </SlotLine>
     )
