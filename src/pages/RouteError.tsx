@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom'
 import { LogoSprout } from '../components/illust/Illust'
+import { hardReload } from '../lib/lazyLoad'
 
 const RETRY_KEY = 'kusa_route_retry'
+
 
 /**
  * ページが見つからない／エラーになったとき用の画面。
@@ -20,15 +22,8 @@ export function RouteError() {
   useEffect(() => {
     if (!retrying) return
     try { sessionStorage.setItem(RETRY_KEY, location.pathname) } catch { /* noop */ }
-    const reload = () => location.reload()
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistration()
-        .then((reg) => reg?.update())
-        .catch(() => {})
-        .finally(() => setTimeout(reload, 800))
-    } else {
-      reload()
-    }
+    // 古い版が残っていることが多いので、キャッシュごと捨てて読み込み直す
+    void hardReload()
   }, [retrying])
 
   return (
@@ -41,8 +36,9 @@ export function RouteError() {
           <p className="text-soil-700 font-bold text-lg">
             {is404 ? 'ページが見つかりませんでした' : 'エラーが発生しました'}
           </p>
-          <p className="text-soil-500 text-sm">一度アプリ（タブ）を閉じて開き直すと直ることがあります</p>
-          <a href="/" className="hand-btn bg-grass font-black px-6 py-3">草プロジェクトに戻る</a>
+          <p className="text-soil-500 text-sm">下のボタンで最新版を読み込み直すと直ることが多いです</p>
+          <button onClick={() => void hardReload()} className="hand-btn bg-grass font-black px-6 py-3">最新版を読み込み直す</button>
+          <a href="/" className="text-sm font-bold text-soil-600 underline underline-offset-2">草プロジェクトに戻る</a>
         </>
       )}
     </div>

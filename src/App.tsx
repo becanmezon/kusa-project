@@ -1,15 +1,16 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
+import { lazyWithReload } from './lib/lazyLoad'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { MemberPage } from './pages/MemberPage'
 import { RouteError } from './pages/RouteError'
 
 // 「今日」の画面（MemberPage）だけを最初に読み込み、ほかの画面は開いたときに読み込む
-const AdminPage   = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })))
-const DisplayPage = lazy(() => import('./pages/DisplayPage').then(m => ({ default: m.DisplayPage })))
-const CatchPage   = lazy(() => import('./pages/CatchPage').then(m => ({ default: m.CatchPage })))
-const MarchPage   = lazy(() => import('./pages/MarchPage').then(m => ({ default: m.MarchPage })))
-const StoryPage   = lazy(() => import('./pages/StoryPage').then(m => ({ default: m.StoryPage })))
-const SummaryPage = lazy(() => import('./pages/SummaryPage').then(m => ({ default: m.SummaryPage })))
+const AdminPage   = lazyWithReload(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })))
+const DisplayPage = lazyWithReload(() => import('./pages/DisplayPage').then(m => ({ default: m.DisplayPage })))
+const CatchPage   = lazyWithReload(() => import('./pages/CatchPage').then(m => ({ default: m.CatchPage })))
+const MarchPage   = lazyWithReload(() => import('./pages/MarchPage').then(m => ({ default: m.MarchPage })))
+const StoryPage   = lazyWithReload(() => import('./pages/StoryPage').then(m => ({ default: m.StoryPage })))
+const SummaryPage = lazyWithReload(() => import('./pages/SummaryPage').then(m => ({ default: m.SummaryPage })))
 
 function Loading() {
   return (

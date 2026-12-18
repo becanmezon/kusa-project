@@ -1,5 +1,6 @@
 import { HISTORY_START_DATE } from '../lib/wateringRule'
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
+import { lazyWithReload } from '../lib/lazyLoad'
+import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { LogoSprout, WateringCanIcon } from '../components/illust/Illust'
 import { Droplets, History, Loader2, Feather, RefreshCw, Gamepad2 } from 'lucide-react'
@@ -9,12 +10,12 @@ import { WateringHistory } from '../components/WateringHistory'
 import { LatestPosts } from '../components/LatestPosts'
 
 // W（投稿一覧）と旧デザインは、開いたときに初めて読み込む（最初の表示を軽くする）
-const PostTimeline    = lazy(() => import('../components/PostTimeline').then(m => ({ default: m.PostTimeline })))
-const ClassicShell    = lazy(() => import('../classic/ClassicShell').then(m => ({ default: m.ClassicShell })))
-const ClassicToday    = lazy(() => import('../classic/TodayWatering').then(m => ({ default: m.TodayWatering })))
-const ClassicHistory  = lazy(() => import('../classic/WateringHistory').then(m => ({ default: m.WateringHistory })))
-const ClassicLatest   = lazy(() => import('../classic/LatestPosts').then(m => ({ default: m.LatestPosts })))
-const ClassicTimeline = lazy(() => import('../classic/PostTimeline').then(m => ({ default: m.PostTimeline })))
+const PostTimeline    = lazyWithReload(() => import('../components/PostTimeline').then(m => ({ default: m.PostTimeline })))
+const ClassicShell    = lazyWithReload(() => import('../classic/ClassicShell').then(m => ({ default: m.ClassicShell })))
+const ClassicToday    = lazyWithReload(() => import('../classic/TodayWatering').then(m => ({ default: m.TodayWatering })))
+const ClassicHistory  = lazyWithReload(() => import('../classic/WateringHistory').then(m => ({ default: m.WateringHistory })))
+const ClassicLatest   = lazyWithReload(() => import('../classic/LatestPosts').then(m => ({ default: m.LatestPosts })))
+const ClassicTimeline = lazyWithReload(() => import('../classic/PostTimeline').then(m => ({ default: m.PostTimeline })))
 
 function TabLoading() {
   return (
