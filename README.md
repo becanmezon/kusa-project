@@ -182,6 +182,8 @@ https://docs.google.com/spreadsheets/d/1_-RvDGJxyyIflvK3ZasgGC6dO0sm2sRbIGAsAnOH
 
 どちらもアプリを開いたときに計算し直すので、記録や投稿が増えると自動で変わります。
 
+**肩書きスタンプ**：W のリアクションで、肩書きを持っている人のリアクション一覧にだけ「肩書きスタンプ」が出ます（100%スタンプ＝水やり100%の人、W1〜W3スタンプ＝その順位の人）。押されたスタンプは全員に見えます。保存は `reactions.emoji` に `stamp:100` / `stamp:w1` などのキーで入ります（`src/components/illust/reactionMeta.ts`）。肩書きがなくなっても押したスタンプは残り、自分のものは取り消せます。
+
 ---
 
 ## 天気

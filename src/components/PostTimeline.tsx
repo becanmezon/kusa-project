@@ -4,7 +4,8 @@ import { Feather, Trash2, ImageIcon, X, Plus, MessageCircle, ChevronLeft, Chevro
 import { ReactionIcon } from './illust/Illust'
 import { timeLabel } from '../lib/timeLabel'
 import { LazyImage } from './LazyImage'
-import { REACTION_KEYS, reactionLabel } from './illust/reactionMeta'
+import { REACTION_KEYS, ALL_REACTION_KEYS, STAMP_KEYS, isStamp, reactionLabel } from './illust/reactionMeta'
+import { usePerfectNames, usePostRanks } from '../lib/perfect'
 import type { Post, Reaction, Reply } from '../types'
 
 const MAX_IMAGES = 4
@@ -270,8 +271,17 @@ function ReactionBar({ postId, reactions, userName, onReact }: {
   const activeEmoji = lockedEmoji ?? hoverEmoji
 
   const postReactions = reactions.filter(r => r.post_id === postId)
-  // 絵文字ごとに「最初に押された created_at」を求め、その昇順で並べる
-  const grouped = EMOJIS
+
+  // 肩書きスタンプ：自分が持っている肩書きのスタンプだけ押せる
+  const perfect = usePerfectNames()
+  const ranks = usePostRanks()
+  const myRank = ranks.get(userName)
+  const myStamps = STAMP_KEYS.filter(k =>
+    (k === 'stamp:100' && perfect.has(userName)) || (myRank !== undefined && k === `stamp:w${myRank}`))
+  const canUse = (emoji: string) => !isStamp(emoji) || myStamps.includes(emoji)
+
+  // 絵文字ごとに「最初に押された created_at」を求め、その昇順で並べる（肩書きスタンプも全員に見える）
+  const grouped = ALL_REACTION_KEYS
     .map(emoji => {
       const hits = postReactions.filter(r => r.emoji === emoji)
       if (hits.length === 0) return null
@@ -316,7 +326,11 @@ function ReactionBar({ postId, reactions, userName, onReact }: {
             count={g.count}
             reacted={g.reacted}
             isActive={activeEmoji === g.emoji}
-            onToggle={() => { onReact(g.emoji); setLockedEmoji(null) }}
+            onToggle={() => {
+              // 持っていない肩書きのスタンプは、自分が押したものの取り消しだけできる
+              if (canUse(g.emoji) || g.reacted) onReact(g.emoji)
+              setLockedEmoji(null)
+            }}
             onShowNames={() => {
               setPickerOpen(false)
               // ホバー表示はロック中は上書きしない
@@ -348,7 +362,8 @@ function ReactionBar({ postId, reactions, userName, onReact }: {
         {pickerOpen && (
           <>
             <div className="fixed inset-0 z-10" onClick={() => setPickerOpen(false)} />
-            <div className="absolute bottom-full mb-1.5 left-0 bg-white rounded-2xl border-2 border-ink p-1.5 flex gap-0.5 z-30">
+            <div className="absolute bottom-full mb-1.5 left-0 bg-white rounded-2xl border-2 border-ink p-1.5 z-30">
+              <div className="flex gap-0.5">
               {EMOJIS.map(emoji => {
                 const alreadyReacted = postReactions.some(r => r.emoji === emoji && r.by_name === userName)
                 return (
@@ -365,6 +380,28 @@ function ReactionBar({ postId, reactions, userName, onReact }: {
                   </button>
                 )
               })}
+              </div>
+              {myStamps.length > 0 && (
+                <div className="flex items-center gap-0.5 mt-1 pt-1 border-t-2 border-ink/10">
+                  <span className="text-xs font-bold text-soil-500 px-1.5 whitespace-nowrap">肩書きスタンプ</span>
+                  {myStamps.map(emoji => {
+                    const alreadyReacted = postReactions.some(r => r.emoji === emoji && r.by_name === userName)
+                    return (
+                      <button
+                        key={emoji}
+                        onClick={() => handlePickerEmoji(emoji)}
+                        className={`p-1.5 rounded-xl active:scale-90 transition-transform ${
+                          alreadyReacted ? 'bg-sun/40 ring-2 ring-ink' : 'hover:bg-paper'
+                        }`}
+                        aria-label={`${reactionLabel(emoji)}（肩書きを持つ人だけ）`}
+                        title={`${reactionLabel(emoji)}（肩書きを持つ人だけ）`}
+                      >
+                        <ReactionIcon name={emoji} size={26} />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </>
         )}

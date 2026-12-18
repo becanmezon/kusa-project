@@ -3,7 +3,7 @@
 import { useId, type ReactNode, type SVGProps } from 'react'
 
 import { INK, C } from './palette'
-import { REACTION_LABELS } from './reactionMeta'
+import { REACTION_LABELS, STAMP_LABELS } from './reactionMeta'
 
 type IconProps = { size?: number; className?: string; title?: string }
 
@@ -409,7 +409,36 @@ const REACTION_ICONS: Record<string, { draw: () => ReactNode }> = {
   },
 }
 
+/** 肩書きスタンプの絵（100%＝金の丸、W1〜W3＝緑の吹き出し） */
+const STAMP_W: Record<string, { fill: string; text: string; label: string }> = {
+  'stamp:w1': { fill: '#3d6b1f', text: '#fffdf7', label: 'W1' },
+  'stamp:w2': { fill: '#8cc63f', text: '#2e2924', label: 'W2' },
+  'stamp:w3': { fill: '#dcefc2', text: '#2e2924', label: 'W3' },
+}
+
+function StampIcon({ name, size, className }: { name: string; size: number; className?: string }) {
+  if (name === 'stamp:100') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 120 120" className={className} role="img" aria-label={STAMP_LABELS[name]}>
+        <title>{STAMP_LABELS[name]}</title>
+        <circle cx="60" cy="60" r="52" fill="#f6c445" stroke={INK} strokeWidth="8" />
+        <circle cx="60" cy="60" r="40" fill="none" stroke="#d99a1e" strokeWidth="4" strokeDasharray="1 9" strokeLinecap="round" />
+        <text x="60" y="77" textAnchor="middle" fontFamily="'Zen Maru Gothic', sans-serif" fontWeight="900" fontSize="44" fill={INK}>100</text>
+      </svg>
+    )
+  }
+  const w = STAMP_W[name]
+  return (
+    <svg width={Math.round(size * 1.15)} height={size} viewBox="0 0 120 104" className={className} role="img" aria-label={STAMP_LABELS[name]}>
+      <title>{STAMP_LABELS[name]}</title>
+      <path d="M16 8 H104 Q114 8 114 18 V64 Q114 74 104 74 H54 L34 96 L36 74 H16 Q6 74 6 64 V18 Q6 8 16 8 Z" fill={w.fill} stroke={INK} strokeWidth="7" strokeLinejoin="round" />
+      <text x="60" y="60" textAnchor="middle" fontFamily="'Zen Maru Gothic', sans-serif" fontWeight="900" fontSize="46" fill={w.text}>{w.label}</text>
+    </svg>
+  )
+}
+
 export function ReactionIcon({ name, size = 20, className }: { name: string; size?: number; className?: string }) {
+  if (name in STAMP_LABELS) return <StampIcon name={name} size={size} className={className} />
   const r = REACTION_ICONS[name]
   if (!r) return <span className={className} style={{ fontSize: size * 0.8 }}>{name}</span>
   return (
