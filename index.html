@@ -20,6 +20,49 @@
 
     <meta name="description" content="草プロジェクト 水やり管理アプリ" />
     <title>草プロジェクト 🌱</title>
+    <!--
+      起動できないときの保険：更新直後に端末に残った古い版が、もう無いファイルを読みに行って
+      真っ白になることがある。そのときは Service Worker とキャッシュを捨てて1回だけ読み込み直す。
+      （本体の JS が読めない場合にも効くよう、ふつうの script としてここに置いている）
+    -->
+    <script>
+      (function () {
+        var KEY = 'kusa_boot_retry'
+        function recover() {
+          try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1') } catch (e) { return }
+          var jobs = []
+          try {
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+              jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+                return Promise.all(rs.map(function (r) { return r.unregister() }))
+              }))
+            }
+          } catch (e) {}
+          try {
+            if (window.caches) {
+              jobs.push(caches.keys().then(function (ks) {
+                return Promise.all(ks.map(function (k) { return caches.delete(k) }))
+              }))
+            }
+          } catch (e) {}
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload() })
+        }
+        // 本体やCSSのファイルが読めなかった
+        window.addEventListener('error', function (e) {
+          var t = e.target
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) recover()
+        }, true)
+        // あとから読む画面のファイルが読めなかった（Vite が知らせてくれる）
+        window.addEventListener('vite:preloadError', function () { recover() })
+        // 12秒たっても何も表示されていない
+        setTimeout(function () {
+          var root = document.getElementById('root')
+          if (root && !root.firstChild) recover()
+        }, 12000)
+        // 起動できたら、次に何かあったときもう一度直せるように印を消す（main.tsx から呼ぶ）
+        window.__kusaBooted = function () { try { sessionStorage.removeItem(KEY) } catch (e) {} }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
