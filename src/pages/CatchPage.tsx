@@ -6,11 +6,15 @@ import { CatchGame, GAME_SECONDS, LIFE_BONUS, VEG_COUNT, W, H, multiplierFor, ty
 import { fetchCatchRanking, submitCatchScore, type CatchRankEntry } from '../lib/db'
 import { getSavedName } from '../lib/utils'
 
-/** マウス速さ：表示の範囲と標準、表示 1 あたりの実際の倍率 */
-const SENS_MIN = 0
+/**
+ * マウス速さ：表示の範囲と標準、表示 1 あたりの実際の倍率。
+ * 10 = その PC の普段のカーソルと同じ速さ（マウスの移動量は OS のマウス設定がかかった値で届くので、
+ * 1 倍で動かせば PC ごとの設定どおりになる）。1〜20 で 0.1〜2 倍。
+ */
+const SENS_MIN = 1
 const SENS_MAX = 20
 const SENS_DEFAULT = 10
-const SENS_SCALE = 0.05
+const SENS_SCALE = 0.1
 
 const RULES: { sprites: SpriteName[]; text: string }[] = [
   { sprites: ['tomato', 'carrot', 'eggplant'], text: `野菜をキャッチで10点（全部で${VEG_COUNT}個落ちてくる）` },
@@ -30,10 +34,10 @@ export function CatchPage() {
   // 草プロジェクトで選んでいる名前でランキングに載せる
   const [playerName] = useState(() => getSavedName())
   // プレイ中のマウスの速さ（画面に閉じ込めている間だけ使う）。ブラウザに覚えておく
-  // 表示は 0〜20（標準 10）。実際の倍率は 表示 × 0.05（10 = 0.5 倍）
+  // 表示は 1〜20（標準 10 = 普段のカーソルと同じ）。実際の倍率は 表示 × 0.1
   const [sens, setSens] = useState(() => {
     try {
-      const raw = localStorage.getItem('catch-mouse-speed3')
+      const raw = localStorage.getItem('catch-mouse-speed4')
       const v = raw === null ? NaN : Number(raw)
       return v >= SENS_MIN && v <= SENS_MAX ? v : SENS_DEFAULT
     } catch { return SENS_DEFAULT }
@@ -42,7 +46,7 @@ export function CatchPage() {
   const changeSens = (d: number) => {
     const v = Math.max(SENS_MIN, Math.min(SENS_MAX, sens + d))
     setSens(v); sensRef.current = v * SENS_SCALE
-    try { localStorage.setItem('catch-mouse-speed3', String(v)) } catch { /* 保存できなくても遊べる */ }
+    try { localStorage.setItem('catch-mouse-speed4', String(v)) } catch { /* 保存できなくても遊べる */ }
   }
 
   const loadRanking = () => {
