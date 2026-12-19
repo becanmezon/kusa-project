@@ -33,8 +33,6 @@ export interface MySummary {
   partner: Count | null
   firstDate: string | null
   lastDate: string | null
-  recordRank: number | null     // 草プロメンバーの中での順位（記録回数）
-  recordRankOf: number
   byMonth: Count[]
   topDow: Count | null
   earliest: string | null       // いちばん早い記録の時刻 "HH:MM"
@@ -114,12 +112,6 @@ export function buildMySummary(x: MySummaryInput): MySummary {
   }
   const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(Math.round(min % 60)).padStart(2, '0')}`
 
-  // 草プロメンバーの中での順位
-  const counts = new Map<string, number>()
-  for (const w of x.waterings) for (const n of names(w.by_name)) counts.set(n, (counts.get(n) ?? 0) + 1)
-  const memberCounts = x.memberNames.map(n => counts.get(n) ?? 0).sort((a, b) => b - a)
-  const myCount = mine.length
-  const recordRank = x.memberNames.includes(me) && myCount > 0 ? memberCounts.indexOf(myCount) + 1 : null
 
   // ── 担当 ──
   const recorded = new Map(x.waterings.map(w => [`${w.date}:${w.slot}`, w]))
@@ -175,7 +167,7 @@ export function buildMySummary(x: MySummaryInput): MySummary {
   const visitsSorted = [...(x.visits ?? [])].sort((a, b) => a.at.localeCompare(b.at))
 
   return {
-    recordTotal: myCount,
+    recordTotal: mine.length,
     watered: mine.filter(w => w.status === 'watered').length,
     rain: mine.filter(w => w.status === 'rain').length,
     morning: mine.filter(w => w.slot === 'morning').length,
@@ -185,8 +177,6 @@ export function buildMySummary(x: MySummaryInput): MySummary {
     partner: top(partners),
     firstDate: mine[0]?.date ?? null,
     lastDate: mine[mine.length - 1]?.date ?? null,
-    recordRank,
-    recordRankOf: x.memberNames.length,
     byMonth: [...months].sort((a, b) => a[0].localeCompare(b[0])).map(([label, count]) => ({ label, count })),
     topDow: top(dows),
     earliest: earliestMin === null ? null : hm(earliestMin),

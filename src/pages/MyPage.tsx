@@ -109,7 +109,6 @@ function Body({ s, name }: { s: MySummary; name: string }) {
           <MiniStat label="雨だった" value={s.rain} unit="回" />
         </div>
         <Rows rows={[
-          ['草プロでの順位', s.recordRank ? `${s.recordRank}位（${s.recordRankOf}人中）` : '—'],
           ['朝 ／ 夜', `${s.morning}回 ／ ${s.evening}回`],
           ['はじめて記録した日', md(s.firstDate)],
           ['さいごに記録した日', md(s.lastDate)],
