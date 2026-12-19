@@ -12,7 +12,7 @@ export function PerfectBadge({ size = 18 }: { size?: number }) {
       aria-label="水やり100%"
       className="inline-block shrink-0 align-[-0.15em]"
     >
-      <title>水やり100%：担当の日に水やり忘れなし</title>
+      <title>水やり100%：直近3か月、担当の日に水やり忘れなし（担当5回以上）</title>
       <circle cx="60" cy="60" r="52" fill="#f6c445" stroke="#2e2924" strokeWidth="9" />
       <text x="60" y="77" textAnchor="middle" fontFamily="'Zen Maru Gothic', sans-serif" fontWeight="900" fontSize="44" fill="#2e2924">100</text>
     </svg>

@@ -1,7 +1,12 @@
-// ─── 水やり100%（担当の日に水やり忘れが一度もない人） ─────────────
-// 記録の始まり（HISTORY_START_DATE）からきのうまでで、
+// ─── 水やり100%（担当の日に水やり忘れがない人） ─────────────
+// 直近3か月（きのうまで）で、担当が5回以上あり、
 // 「担当だった日・枠には必ず誰かの記録（水やりした／雨だった）が付いている」草プロメンバー。
-// 担当が一度もない人は対象外。担当には「私がやります」も含む。
+// 担当には「私がやります」も含む。古い忘れは3か月たてば消えるので、誰でも取り返せる。
+
+/** 何か月さかのぼるか */
+export const PERFECT_MONTHS = 3
+/** 期間内にこの回数以上担当した人だけが対象 */
+export const PERFECT_MIN_DUTIES = 5
 import { useEffect, useState } from 'react'
 import { fetchWaterings, fetchShiftsWithVolunteers } from './db'
 import { fetchMembers } from './members'
@@ -17,19 +22,29 @@ function yesterdayStr(): string {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 }
 
-/** 担当した回数と、記録がなかった回数から 100% の人を決める */
+/** "YYYY-MM-DD" の n か月前の翌日（12/18 の3か月 → 9/19） */
+function monthsBeforeNextDay(dateStr: string, months: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const dt = new Date(y, m - 1 - months, d + 1)
+  const s = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+  return s < HISTORY_START_DATE ? HISTORY_START_DATE : s
+}
+
+/** 担当した回数と、記録がなかった回数から 100% の人を決める（fromDate〜untilDate） */
 export function computePerfectNames(
   waterings: Watering[],
   shifts: Shift[],
   memberNames: string[],
   untilDate: string,
+  fromDate = HISTORY_START_DATE,
+  minDuties = 1,
 ): Set<string> {
   const recorded = new Set(waterings.map(w => `${w.date}:${w.slot}`))
   const members = new Set(memberNames)
   const assigned = new Map<string, number>()
   const missed = new Set<string>()
   for (const s of shifts) {
-    if (s.date < HISTORY_START_DATE || s.date > untilDate) continue
+    if (s.date < fromDate || s.date > untilDate) continue
     for (const slot of getSlotsForDate(s.date)) {
       const names = (slot === 'morning' ? s.morning_names : s.evening_names) ?? []
       for (const n of names) {
@@ -39,7 +54,7 @@ export function computePerfectNames(
       }
     }
   }
-  return new Set([...assigned.keys()].filter(n => !missed.has(n)))
+  return new Set([...assigned].filter(([n, c]) => c >= minDuties && !missed.has(n)).map(([n]) => n))
 }
 
 let cache: Promise<Set<string>> | null = null
@@ -47,12 +62,15 @@ let cache: Promise<Set<string>> | null = null
 function loadPerfectNames(): Promise<Set<string>> {
   if (!cache) {
     const until = yesterdayStr()
+    const from = monthsBeforeNextDay(until, PERFECT_MONTHS)
     cache = Promise.all([
-      fetchWaterings(HISTORY_START_DATE, until),
-      fetchShiftsWithVolunteers(HISTORY_START_DATE, until),
+      fetchWaterings(from, until),
+      fetchShiftsWithVolunteers(from, until),
       fetchMembers(),
     ])
-      .then(([w, s, m]) => computePerfectNames(w, s, m.filter(x => x.is_member).map(x => x.name), until))
+      .then(([w, s, m]) => computePerfectNames(
+        w, s, m.filter(x => x.is_member).map(x => x.name), until, from, PERFECT_MIN_DUTIES,
+      ))
       .catch(e => { console.warn('[perfect]', e); cache = null; return new Set<string>() })
   }
   return cache
