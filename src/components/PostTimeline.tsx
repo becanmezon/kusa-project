@@ -40,8 +40,9 @@ function ImageGrid({ paths, getImageUrl, onExpand }: {
 
   if (paths.length === 1) {
     return (
-      <button className="block w-full mb-3" onClick={() => open(0)}>
-        <LazyImage src={urls[0]} className="rounded-xl w-full max-h-72 object-cover" reserve="min-h-48" />
+      // 1枚のときは切り取らず、元の縦横比のまま表示する（縦長は高さを抑えて中央に）
+      <button className="block w-full mb-3 rounded-xl bg-ink/5" onClick={() => open(0)} aria-label="画像を大きく見る">
+        <LazyImage src={urls[0]} className="block mx-auto rounded-xl max-w-full w-auto h-auto max-h-[min(70vh,560px)]" reserve="min-h-48 w-full" />
       </button>
     )
   }
