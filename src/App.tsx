@@ -10,6 +10,7 @@ const DisplayPage = lazyWithReload(() => import('./pages/DisplayPage').then(m =>
 const CatchPage   = lazyWithReload(() => import('./pages/CatchPage').then(m => ({ default: m.CatchPage })))
 const MarchPage   = lazyWithReload(() => import('./pages/MarchPage').then(m => ({ default: m.MarchPage })))
 const StoryPage   = lazyWithReload(() => import('./pages/StoryPage').then(m => ({ default: m.StoryPage })))
+const MyPage      = lazyWithReload(() => import('./pages/MyPage').then(m => ({ default: m.MyPage })))
 const SummaryPage = lazyWithReload(() => import('./pages/SummaryPage').then(m => ({ default: m.SummaryPage })))
 
 function Loading() {
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
       { path: '/catch',   element: page(<CatchPage />) },
       { path: '/march',   element: page(<MarchPage />) },
       { path: '/summary', element: page(<SummaryPage />) },
+      { path: '/me',      element: page(<MyPage />) },
       { path: '/story',   element: page(<StoryPage />) },
       { path: '/classic', element: <MemberPage variant="classic" /> },
       // 以前あった紙の当番表デザインのURLは、旧デザインへ送る

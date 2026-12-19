@@ -74,6 +74,7 @@
 | `/?tab=w` | W（ささやき） | 写真付きの投稿・リアクション・返信。本人は編集可（1000文字まで、画像は貼り付けも可） |
 | `/` | 今日 | 今日の天気、今日の水やりの記録（水やりした／雨だった／取り消し）、明日の担当、Wの最新投稿（PC）。雨の日は「雨だった」ボタンが先に・目立って出る |
 | `/?tab=history` | 履歴 | 1週間先の担当予定〜過去の記録（2026-06-23 まで遡れる）。右端に今日とこれからの日の降水確率。担当なしの日に「私がやります」ボタン。「月のまとめ」への入口あり |
+| `/me` | 自分のまとめ | 自分の水やり（回数・順位・曜日・時刻・一緒に記録した人・月ごと）、担当の日（記録あり率・記録なしの日）、W（投稿・写真・文字数・リアクション）、野菜キャッチ（回数・自己ベスト・平均）、アプリを開いた回数、いま持っているバッジ。履歴タブの「自分のまとめを見る」から |
 | `/summary` | 月のまとめ | 達成率・Wの人気投稿・野菜キャッチの記録。`/summary?month=2026-11` で月指定（指定なしは先月） |
 | `/story` | 2026 ふりかえり | スクロール演出の年末ふりかえり。12/9以降、各自に1回だけ自動で表示（`story_views` に記録） |
 | `/catch` | 野菜キャッチ | PC向けゲーム。今日記録した本人に入口が出る（PCのみ）。ランキングは `catch_scores` |
@@ -269,7 +270,7 @@ create table story_views (
 );
 ```
 
-`members`（メンバー）と `volunteers`（私がやります）は `supabase/2026-12-13_members_volunteers.sql` にあります（RLS・Realtime・初期メンバー27人の登録込み。SQL Editor でそのまま実行できる）。
+`members`（メンバー）と `volunteers`（私がやります）は `supabase/2026-12-13_members_volunteers.sql`、`visits`（アプリを開いた記録：名前・日時。同じ端末・同じ名前なら30分に1回まで。2026-12-19 から）は `supabase/2026-12-19_visits.sql` にあります（RLS・Realtime・初期メンバー27人の登録込み。SQL Editor でそのまま実行できる）。
 
 - Storage：バケット `veg-photos`（public）。投稿の写真は `posts/{年}/…jpg`。アップロード前に長辺900px・JPEG品質0.8に圧縮。
 - Realtime：`waterings` / `shifts` / `volunteers` / `posts` / `reactions` / `replies` を Database → Replication の `supabase_realtime` に追加しておく。
@@ -312,6 +313,9 @@ src/
     weather.ts      天気（Open-Meteo）
     shiftNames.ts   シフトの人と「私がやります」の人を分ける
     perfect.ts      水やり100%・W投稿賞・野菜キャッチ王冠の集計
+    mySummary.ts    自分のまとめの集計
+    visits.ts       アプリを開いた回数の記録
+    lazyLoad.ts     分割した画面の読み込み（失敗したら古いキャッシュを捨てて読み直す）
     utils.ts        日付（?testdate 対応）・画像圧縮
 ```
 

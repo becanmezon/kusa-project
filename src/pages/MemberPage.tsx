@@ -30,6 +30,7 @@ import { listOutbox, queueOp, flushOutbox, requestBackgroundSync, applyPendingOp
 import { requestShiftSync } from '../lib/shiftSync'
 import { useIsDesktop } from '../lib/useMediaQuery'
 import { useWeather } from '../lib/weather'
+import { recordVisit } from '../lib/visits'
 import {
   fetchWaterings,
   fetchShiftsWithVolunteers, addVolunteer, removeVolunteer,
@@ -188,6 +189,9 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
   }, [todayStr])
 
   useEffect(() => { if (userName) loadAll() }, [userName, loadAll])
+
+  // アプリを開いた回数を数える（同じ端末・同じ名前なら30分に1回まで）
+  useEffect(() => { if (userName) recordVisit(userName) }, [userName])
 
   // 12/9からは、名前を選んでいる人に「草プロのものがたり」を1回だけ見せる
   useEffect(() => {
@@ -688,6 +692,15 @@ export function MemberPage({ variant }: { variant?: 'classic' } = {}) {
               月のまとめを見る
             </span>
             <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">達成率・ランキング・人気の投稿 </span>›</span>
+          </Link>
+          <Link
+            to="/me"
+            className="soft-card mb-4 flex items-center justify-between px-4 lg:px-6 py-3 hover:bg-sky/40"
+          >
+            <span className="flex items-center gap-2 font-black whitespace-nowrap">
+              自分のまとめを見る
+            </span>
+            <span className="text-sm text-soil-400 truncate ml-3"><span className="hidden sm:inline">水やり・担当・W・野菜キャッチ </span>›</span>
           </Link>
           <WateringHistory
             history={buildWateringHistory(viewWaterings, historyPastDays + 1)}
